@@ -38,6 +38,13 @@ export function formatTimeWIB(value: string | Date | null | undefined): string {
   return d ? timeFmt.format(d) : '—'
 }
 
+/** Time only when the instant is today (WIB), otherwise date + time: "05.21" / "9 Des 2026, 05.21". */
+export function formatSinceWIB(value: string | Date): string {
+  const d = toDate(value)
+  if (!d) return '—'
+  return isoDateFmt.format(d) === isoDateFmt.format(new Date()) ? timeFmt.format(d) : dateTimeFmt.format(d)
+}
+
 /** "2026-12" -> "Desember 2026" */
 export function formatMonthLabel(month: string): string {
   const d = toDate(`${month}-15T12:00:00+07:00`)

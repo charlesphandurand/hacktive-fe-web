@@ -70,3 +70,50 @@ export function fieldErrors(err: unknown): Record<string, string> {
   for (const d of toApiError(err).details) if (d.field) out[d.field] = d.reason
   return out
 }
+
+/** Short, actionable copy per backend error code (Indonesian). Raw backend messages are English/technical. */
+const COPY: Record<string, [title: string, hint: string]> = {
+  INVALID_CREDENTIALS: ['Username atau kata sandi salah', 'Periksa lagi, lalu coba masuk ulang.'],
+  ACCOUNT_SUSPENDED: ['Akun sedang dinonaktifkan', 'Hubungi SUPER_ADMIN untuk mengaktifkan akun.'],
+  UNAUTHORIZED: ['Sesi Anda berakhir', 'Silakan masuk kembali.'],
+  INVALID_TOKEN: ['Sesi Anda berakhir', 'Silakan masuk kembali.'],
+  TOKEN_EXPIRED: ['Sesi Anda berakhir', 'Silakan masuk kembali.'],
+  TOKEN_REVOKED: ['Sesi Anda berakhir', 'Silakan masuk kembali.'],
+  TOKEN_NOT_FOUND: ['Sesi Anda berakhir', 'Silakan masuk kembali.'],
+  FORBIDDEN: ['Aksi ini bukan untuk peran Anda', 'Minta rekan dengan peran yang sesuai untuk melakukannya.'],
+  VALIDATION_ERROR: ['Data belum lengkap atau salah format', 'Perbaiki kolom yang ditandai, lalu kirim ulang.'],
+  BILLER_CODE_EXISTS: ['Kode biller sudah dipakai', 'Gunakan kode biller lain.'],
+  INVALID_REGEX_PATTERN: ['Pola validasi tidak valid', 'Perbaiki regex nomor pelanggan.'],
+  INVALID_MONEY_VALUE: ['Nominal tidak valid', 'Isi angka dengan maksimal 2 desimal.'],
+  BILLER_NOT_FOUND: ['Biller tidak ditemukan', 'Mungkin sudah dihapus. Muat ulang daftar biller.'],
+  BILLER_INACTIVE: ['Biller sedang nonaktif', 'Aktifkan biller terlebih dahulu.'],
+  ACCOUNT_NOT_FOUND: ['Nasabah tidak ditemukan', 'Periksa kembali CIF atau nomor rekening.'],
+  MANDATE_NOT_FOUND: ['Mandat tidak ditemukan', 'Mungkin sudah dihentikan. Muat ulang halaman.'],
+  NOT_FOUND: ['Data tidak ditemukan', 'Mungkin sudah dihapus. Muat ulang halaman.'],
+  JOB_ALREADY_RUNNING: ['Job masih berjalan', 'Tunggu sampai selesai, lalu jalankan lagi.'],
+  PARTNER_TIMEOUT: ['Mitra biller tidak merespons', 'Coba lagi beberapa menit lagi.'],
+  PARTNER_CHARGE_REJECTED: ['Tagihan ditolak mitra biller', 'Cek detail transaksi sebelum retry.'],
+  PARTNER_INQUIRY_REJECTED: ['Cek tagihan ditolak mitra biller', 'Cek nomor pelanggan di sisi mitra.'],
+  NETWORK_ERROR: ['Server tidak dapat dihubungi', 'Pastikan backend menyala dan koneksi aktif.'],
+}
+
+export interface ErrorCopy {
+  title: string
+  hint: string
+  code: string
+  status: number
+  requestId?: string
+}
+
+/** One place that turns any error into UI copy: what happened + what to do next. */
+export function describeError(err: unknown): ErrorCopy {
+  const e = toApiError(err)
+  const [title, hint] =
+    COPY[e.code] ??
+    (e.status === 429
+      ? ['Terlalu banyak percobaan', 'Tunggu sebentar, lalu coba lagi.']
+      : e.status >= 500
+        ? ['Terjadi gangguan di server', 'Coba lagi. Jika berulang, kirim kode ref ke tim IT.']
+        : ['Permintaan tidak dapat diproses', 'Coba lagi. Jika berulang, kirim kode ref ke tim IT.'])
+  return { title, hint, code: e.code, status: e.status, requestId: e.requestId }
+}

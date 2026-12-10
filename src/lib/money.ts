@@ -29,7 +29,7 @@ export function formatIDR(value: MoneyInput, decimals: 0 | 2 = 2): string {
   const fixed = d.abs().toFixed(decimals, Decimal.ROUND_HALF_UP)
   const [intPart, fracPart] = fixed.split('.')
   const body = fracPart ? `${groupThousands(intPart)},${fracPart}` : groupThousands(intPart)
-  return `${negative ? '-' : ''}Rp ${body}`
+  return `${negative ? '-' : ''}Rp\u00a0${body}`
 }
 
 /** Compact KPI style from Figma: "Rp4,98 M", "Rp33,92 jt", "Rp850 rb". */
@@ -44,10 +44,11 @@ export function formatIDRCompact(value: MoneyInput): string {
   for (const [base, suffix] of units) {
     if (d.abs().gte(base)) {
       const [i, f] = d.div(base).toFixed(2, Decimal.ROUND_HALF_UP).split('.')
-      return `Rp${groupThousands(i)},${f}${suffix}`
+      const frac = f.replace(/0+$/, '')
+      return `Rp${groupThousands(i)}${frac ? `,${frac}` : ''}${suffix}`
     }
   }
-  return formatIDR(d.toFixed(2), 0).replace('Rp ', 'Rp')
+  return formatIDR(d.toFixed(2), 0).replace('Rp\u00a0', 'Rp')
 }
 
 /** Sum of money strings, returned as 2-decimal string. */
