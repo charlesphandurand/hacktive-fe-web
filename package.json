@@ -9,7 +9,8 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "typecheck": "tsc -b",
-    "test": "node src/lib/money.selfcheck.ts"
+    "test": "node src/lib/money.selfcheck.ts && node src/lib/pagination.selfcheck.ts && node src/lib/csv.selfcheck.ts",
+    "stack": "node scripts/dev-stack.mjs"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.5",
