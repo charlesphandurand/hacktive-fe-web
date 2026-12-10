@@ -10,7 +10,12 @@ export interface Toast {
   requestId?: string
 }
 
+const SIDEBAR_KEY = 'subsync-sidebar'
+
 interface UiState {
+  /** Desktop (lg+) sidebar; shown by default, remembered per browser. */
+  sidebarOpen: boolean
+  toggleSidebar: () => void
   mobileNavOpen: boolean
   setMobileNavOpen: (open: boolean) => void
   toasts: Toast[]
@@ -21,6 +26,12 @@ interface UiState {
 let nextId = 1
 
 export const useUiStore = create<UiState>()((set, get) => ({
+  sidebarOpen: localStorage.getItem(SIDEBAR_KEY) !== 'hidden',
+  toggleSidebar: () => {
+    const sidebarOpen = !get().sidebarOpen
+    localStorage.setItem(SIDEBAR_KEY, sidebarOpen ? 'shown' : 'hidden')
+    set({ sidebarOpen })
+  },
   mobileNavOpen: false,
   setMobileNavOpen: (mobileNavOpen) => set({ mobileNavOpen }),
   toasts: [],

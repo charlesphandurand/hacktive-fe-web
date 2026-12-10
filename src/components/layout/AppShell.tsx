@@ -1,13 +1,13 @@
-import { Bell, ChevronRight, Clock, LogOut, Menu, X } from 'lucide-react'
+import { ChevronRight, Clock, LogOut, Menu, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useLogout, useMe } from '../../auth/auth.queries'
 import { can, ROLE_LABEL } from '../../lib/constants'
 import { formatLongDateWIB, formatTimeWIB } from '../../lib/date'
-import { useUnreadCount } from '../../notifications/notifications.queries'
 import { useAuthStore } from '../../stores/useAuthStore'
 import { useUiStore } from '../../stores/useUiStore'
-import { useBatchToday } from '../../transactions/transactions.queries'
+import { useBillerHealth } from '../../dashboard/dashboard.queries'
+import { useRetryQueueSummary } from '../../transactions/transactions.queries'
 import { cn } from '../ui/cn'
 import { Logo } from './Logo'
 import { navFor, type NavItem } from './nav'
@@ -30,28 +30,30 @@ function useClock() {
 }
 
 function useSessionView() {
-  const actorType = useAuthStore((s) => s.actorType)
   const admin = useAuthStore((s) => s.admin)
-  const user = useAuthStore((s) => s.user)
-  const name = admin?.fullName ?? user?.fullName ?? ''
-  const handle = admin ? admin.username : (user?.email ?? '')
-  const roleLine = admin ? `${admin.role} · ${ROLE_LABEL[admin.role]}` : user ? `CIF ${user.cifNumber}` : ''
-  return { actorType, role: admin?.role, name, handle, roleLine }
+  return { role: admin?.role, name: admin?.fullName ?? '', handle: admin?.username ?? '', roleLine: admin ? ROLE_LABEL[admin.role] : '' }
+}
+
+/** Badge counts; queries are only enabled for roles that may call them. */
+function useNavBadges(role: ReturnType<typeof useSessionView>['role']) {
+  const queue = useRetryQueueSummary(can(role, 'transactions:ops'))
+  const health = useBillerHealth(can(role, 'dashboard:view'))
+  return {
+    retryQueue: queue.data?.total ?? 0,
+    incidents: health.data?.filter((h) => h.health === 'DEGRADED').length ?? 0,
+  }
 }
 
 function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
-  const { actorType, role, name, roleLine } = useSessionView()
-  const items = navFor(actorType, role)
-  const scope = actorType === 'ADMIN' ? 'admin' : 'customer'
-  const unread = useUnreadCount(scope, actorType !== null && (actorType === 'CUSTOMER' || can(role, 'notifications:view')))
-  const batch = useBatchToday(actorType === 'ADMIN' && can(role, 'transactions:ops'))
-  const badges: Record<NonNullable<NavItem['badge']>, number> = { unread, retryQueue: batch.data?.counts.retryQueue ?? 0 }
+  const { role, name, roleLine } = useSessionView()
+  const items = navFor(role)
+  const badges: Record<NonNullable<NavItem['badge']>, number> = useNavBadges(role)
   const groups = [...new Set(items.map((i) => i.group))]
 
   return (
     <div className="flex h-full flex-col">
       <div className="flex h-16 shrink-0 items-center border-b border-track px-6">
-        <Logo subtitle={actorType === 'ADMIN' ? 'Ops Portal' : 'Web Nasabah'} />
+        <Logo subtitle="Ops Portal" />
       </div>
       <nav className="flex-1 overflow-y-auto px-4 pt-5" aria-label="Navigasi utama">
         {groups.map((g) => (
@@ -66,7 +68,6 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                     <li key={item.to}>
                       <NavLink
                         to={item.to}
-                        end={item.to === '/app'}
                         onClick={onNavigate}
                         className={({ isActive }) =>
                           cn('flex h-11 items-center gap-3 rounded-full px-3 text-sm text-ink transition', isActive ? 'bg-lime font-bold' : 'font-semibold hover:bg-divider')
@@ -102,22 +103,23 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 
 export function AppShell() {
   useMe()
-  const { mobileNavOpen, setMobileNavOpen } = useUiStore()
+  const mobileNavOpen = useUiStore((s) => s.mobileNavOpen)
+  const setMobileNavOpen = useUiStore((s) => s.setMobileNavOpen)
+  const sidebarOpen = useUiStore((s) => s.sidebarOpen)
+  const toggleSidebar = useUiStore((s) => s.toggleSidebar)
   const location = useLocation()
   const navigate = useNavigate()
   const logout = useLogout()
   const now = useClock()
-  const { actorType, role, name, handle } = useSessionView()
-  const current = navFor(actorType, role).find((i) => (i.to === '/app' ? location.pathname === '/app' : location.pathname.startsWith(i.to)))
-  const scope = actorType === 'ADMIN' ? 'admin' : 'customer'
-  const unread = useUnreadCount(scope, actorType !== null && (actorType === 'CUSTOMER' || can(role, 'notifications:view')))
+  const { role, name, handle } = useSessionView()
+  const current = navFor(role).find((i) => location.pathname.startsWith(i.to))
 
   useEffect(() => setMobileNavOpen(false), [location.pathname, setMobileNavOpen])
 
   return (
     <div className="min-h-full bg-canvas">
       {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-line bg-white lg:block">
+      <aside className={cn('fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-line bg-white', sidebarOpen && 'lg:block')}>
         <SidebarContent />
       </aside>
 
@@ -133,11 +135,21 @@ export function AppShell() {
         </div>
       )}
 
-      <div className="lg:pl-64">
+      <div className={cn('transition-[padding]', sidebarOpen && 'lg:pl-64')}>
         <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-line bg-white px-4 sm:px-8">
           <div className="flex min-w-0 items-center gap-2">
             <button type="button" aria-label="Buka menu" onClick={() => setMobileNavOpen(true)} className="flex size-10 items-center justify-center rounded-full hover:bg-divider lg:hidden">
               <Menu className="size-5" />
+            </button>
+            <button
+              type="button"
+              aria-label={sidebarOpen ? 'Sembunyikan sidebar' : 'Tampilkan sidebar'}
+              title={sidebarOpen ? 'Sembunyikan sidebar' : 'Tampilkan sidebar'}
+              aria-expanded={sidebarOpen}
+              onClick={toggleSidebar}
+              className="hidden size-10 items-center justify-center rounded-full text-ink-2 hover:bg-divider lg:flex"
+            >
+              {sidebarOpen ? <PanelLeftClose className="size-5" /> : <PanelLeftOpen className="size-5" />}
             </button>
             <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2 text-[13px]">
               <span className="hidden font-semibold text-muted sm:inline">{current?.group ?? 'SubSync'}</span>
@@ -149,10 +161,9 @@ export function AppShell() {
             <span className="hidden items-center gap-2 text-[13px] font-semibold text-ink-2 md:flex">
               <Clock className="size-4" /> {formatLongDateWIB(now)} · {formatTimeWIB(now)} WIB
             </span>
-            <Link to={actorType === 'ADMIN' ? '/admin/notifications' : '/app/notifications'} aria-label={`Notifikasi, ${unread} belum dibaca`} className="relative flex size-10 items-center justify-center rounded-full bg-divider hover:bg-track">
-              <Bell className="size-5" />
-              {unread > 0 && <span className="absolute top-2 right-2.5 size-2 rounded-full bg-brand" />}
-            </Link>
+            <span title="Latensi biller disimulasikan oleh backend" className="hidden rounded-full bg-yellow px-2.5 py-1 text-[11px] font-extrabold tracking-wide text-ink sm:inline">
+              SIMULATION
+            </span>
             <div className="flex items-center gap-2 border-l border-line pl-2 sm:pl-4">
               <span className="flex size-9 items-center justify-center rounded-full bg-teal text-xs font-extrabold">{initials(name)}</span>
               <span className="hidden flex-col sm:flex">
@@ -181,12 +192,12 @@ export function AppShell() {
 
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-      <div className="min-w-0">
+    <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="min-w-0 max-w-full">
         <h1 className="text-2xl leading-[30px] font-extrabold text-ink">{title}</h1>
         {subtitle && <p className="text-[13px] font-medium text-muted">{subtitle}</p>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2 md:gap-3">{actions}</div>}
+      {actions && <div className="flex flex-wrap items-center gap-2 md:ml-auto md:justify-end md:gap-3">{actions}</div>}
     </div>
   )
 }
