@@ -80,6 +80,8 @@ overview 15 dtk, biller-health 10 dtk, retry queue + billers 30 dtk, scheduler 3
 - `GET /admin/dashboard/billers/:id/incident` — seri latensi, dampak antrean, log kejadian.
 - `GET /admin/transactions/retry-queue/summary` + filter `reason`, `billerId`, `search`.
 - `PATCH /admin/billers/:id/status` menerima `{status, reason?, note?, reactivateAt?}`.
+- `DELETE /admin/billers/:id` = hapus permanen; ditolak `409 BILLER_IN_USE` jika biller punya mandat (pakai Nonaktifkan).
+- Bell navbar memakai `GET /admin/notifications`, `PATCH /admin/notifications/:id/read`, `PATCH /admin/notifications/read-all` (`src/notifications/`).
 - Cron tiap menit (`SCHEDULER_ENABLED=true`) mengaktifkan kembali biller MAINTENANCE yang
   `REACTIVATE_AT`-nya sudah lewat. Kolom baru dari migrasi `1733400000000-BillerMaintenanceSchedule`.
 
