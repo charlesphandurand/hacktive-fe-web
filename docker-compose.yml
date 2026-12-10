@@ -1,0 +1,11 @@
+services:
+  fe-web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:3000/api/v1}
+    container_name: subsync-fe-web
+    ports:
+      - "${FE_PORT:-3001}:80"
+    restart: unless-stopped

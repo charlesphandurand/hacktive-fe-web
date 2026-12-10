@@ -1,0 +1,315 @@
+import { toastSuccess } from '../../stores/useUiStore'
+import { ArrowLeft, Check, CheckCircle2, Circle, Info, XCircle } from 'lucide-react'
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { PageHeader } from '../../components/layout/AppShell'
+import { Badge } from '../../components/ui/Badge'
+import { Button } from '../../components/ui/Button'
+import { Card } from '../../components/ui/Card'
+import { ErrorState, SkeletonBlock } from '../../components/ui/Feedback'
+import { Field, Input, Segmented, Select } from '../../components/ui/Form'
+import { cn } from '../../components/ui/cn'
+import { BILLER_CATEGORIES, CATEGORY_LABEL } from '../../lib/constants'
+import { fieldErrors, zodFieldErrors } from '../../lib/errors'
+import { addMoney, formatIDR, normalizeMoneyInput } from '../../lib/money'
+import type { AdminBiller } from '../../types/database.types'
+import { useBillerById, useSaveBiller } from '../billers.queries'
+import { billerFormSchema, regexError, type BillerFormInput } from '../billers.schema'
+import { BillerAvatar } from '../components/BillerAvatar'
+
+const EMPTY: BillerFormInput = {
+  billerCode: '',
+  displayName: '',
+  category: 'STREAMING',
+  billingNature: 'FIXED',
+  fixedAmount: '0',
+  bniFee: '0',
+  merchantFee: '0',
+  regexValidator: '',
+  endpointUrl: '',
+  logoUrl: '',
+  status: 'ACTIVE',
+}
+
+function fromBiller(b: AdminBiller): BillerFormInput {
+  return {
+    billerCode: b.billerCode,
+    displayName: b.displayName,
+    category: b.category,
+    billingNature: b.billingNature,
+    fixedAmount: b.fixedAmount,
+    bniFee: b.bniFee,
+    merchantFee: b.merchantFee,
+    regexValidator: b.regexValidator ?? '',
+    endpointUrl: b.endpointUrl,
+    logoUrl: b.logoUrl ?? '',
+    status: b.status === 'MAINTENANCE' ? 'MAINTENANCE' : 'ACTIVE',
+  }
+}
+
+function Section({ n, title, desc, children }: { n: number; title: string; desc: string; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-4 border-b border-divider p-5 last:border-0 sm:p-6">
+      <div className="flex items-start gap-3">
+        <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-lime text-sm font-extrabold">{n}</span>
+        <div>
+          <h2 className="text-base font-bold">{title}</h2>
+          <p className="text-xs text-muted">{desc}</p>
+        </div>
+      </div>
+      {children}
+    </section>
+  )
+}
+
+function MoneyInput({ id, value, onChange, suffix, invalid }: { id: string; value: string; onChange: (v: string) => void; suffix?: string; invalid?: boolean }) {
+  return (
+    <div className="flex h-11 items-center rounded-xl bg-white ring-[1.5px] ring-inset ring-line focus-within:ring-teal aria-invalid:ring-brand" aria-invalid={invalid}>
+      <span className="border-r border-line px-3 text-xs font-semibold text-muted">Rp</span>
+      <input id={id} inputMode="decimal" value={value} onChange={(e) => onChange(e.target.value)} className="h-full min-w-0 flex-1 bg-transparent px-3 text-sm font-semibold focus:outline-none" />
+      {suffix && <span className="pr-3 text-xs text-muted">{suffix}</span>}
+    </div>
+  )
+}
+
+export default function BillerFormPage() {
+  const { billerId } = useParams()
+  const id = billerId ? Number(billerId) : null
+  const existing = useBillerById(id)
+  if (id !== null && existing.isPending) return <SkeletonBlock rows={8} />
+  if (id !== null && (existing.isError || !existing.data)) return <ErrorState error={existing.error} onRetry={() => existing.refetch()} />
+  return <BillerForm key={id ?? 'new'} existing={existing.data ?? null} />
+}
+
+function BillerForm({ existing }: { existing: AdminBiller | null }) {
+  const navigate = useNavigate()
+  const [form, setForm] = useState<BillerFormInput>(existing ? fromBiller(existing) : EMPTY)
+  const [clientErrors, setErrors] = useState<Record<string, string>>({})
+  const [regexSample, setRegexSample] = useState('')
+  const save = useSaveBiller()
+  const set = <K extends keyof BillerFormInput>(k: K, v: BillerFormInput[K]) => setForm((f) => ({ ...f, [k]: v }))
+
+  // Backend Zod `details` override client errors for the same field
+  const errors = { ...clientErrors, ...(save.error ? fieldErrors(save.error) : {}) }
+
+  // Live regex tester
+  const regexState = useMemo(() => {
+    if (!form.regexValidator) return { tone: 'neutral' as const, text: 'Tanpa regex: semua nomor diterima' }
+    const err = regexError(form.regexValidator)
+    if (err) return { tone: 'danger' as const, text: `Regex error: ${err}` }
+    if (!regexSample) return { tone: 'neutral' as const, text: 'Ketik contoh nomor pelanggan untuk menguji' }
+    return new RegExp(form.regexValidator).test(regexSample) ? { tone: 'success' as const, text: 'Cocok' } : { tone: 'danger' as const, text: 'Tidak cocok' }
+  }, [form.regexValidator, regexSample])
+
+  const bni = normalizeMoneyInput(form.bniFee) ?? '0'
+  const merchant = normalizeMoneyInput(form.merchantFee) ?? '0'
+  const fixed = normalizeMoneyInput(form.fixedAmount) ?? '0'
+
+  const checklist = [
+    { label: 'Informasi biller', ok: form.displayName.trim().length >= 2 && /^[A-Z0-9_]{3,30}$/.test(form.billerCode) },
+    { label: 'Endpoint Direct API', ok: /^https?:\/\/.+/i.test(form.endpointUrl) },
+    { label: 'Regex teruji', ok: !form.regexValidator || regexState.tone === 'success' },
+    { label: 'Skema fee', ok: normalizeMoneyInput(form.bniFee) !== null && normalizeMoneyInput(form.merchantFee) !== null },
+    { label: 'Status awal', ok: true },
+  ]
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    const parsed = billerFormSchema.safeParse(form)
+    if (!parsed.success) return setErrors(zodFieldErrors(parsed.error))
+    setErrors({})
+    const { status, ...body } = parsed.data
+    save.mutate(
+      { id: existing?.billerId, body, initialStatus: status },
+      {
+        onSuccess: (b) => {
+          toastSuccess(existing ? 'Biller diperbarui' : 'Biller berhasil ditambahkan', `${b.displayName} (${b.billerCode}) tersimpan di katalog.`)
+          navigate('/admin/billers')
+        },
+      },
+    )
+  }
+
+  const errCount = Object.keys(errors).length
+
+  return (
+    <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+      <Link to="/admin/billers" className="flex w-fit items-center gap-1.5 text-xs font-bold text-muted hover:text-ink">
+        <ArrowLeft className="size-3.5" /> Kembali ke Biller & Jadwal
+      </Link>
+      <PageHeader title={existing ? `Ubah ${existing.displayName}` : 'Tambah Biller Baru'} subtitle="Daftarkan mitra Direct API. Data tersimpan ke tabel BILLERS dan langsung tampil di katalog nasabah." />
+
+      {errCount > 0 && (
+        <p role="alert" className="rounded-2xl bg-danger-soft p-3 text-sm font-semibold text-brand-ink">
+          {errCount} field perlu diperbaiki sebelum biller bisa disimpan.
+        </p>
+      )}
+
+      <div className="grid gap-4 xl:grid-cols-[1fr_340px]">
+        <Card>
+          <Section n={1} title="Informasi biller" desc="Identitas mitra yang tampil di katalog nasabah.">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Nama tampilan" tag="display_name" required error={errors.displayName}>
+                {(fid) => <Input id={fid} value={form.displayName} aria-invalid={Boolean(errors.displayName)} onChange={(e) => set('displayName', e.target.value)} placeholder="Disney+ Hotstar" />}
+              </Field>
+              <Field label="Kode biller" tag="biller_code" required error={errors.billerCode} hint="Huruf kapital, angka, underscore">
+                {(fid) => <Input id={fid} className="font-mono uppercase" value={form.billerCode} aria-invalid={Boolean(errors.billerCode)} onChange={(e) => set('billerCode', e.target.value.toUpperCase())} placeholder="DISNEY_HOTSTAR" />}
+              </Field>
+              <Field label="Kategori" required>
+                {(fid) => (
+                  <Select id={fid} className="h-11 rounded-xl" value={form.category} onChange={(e) => set('category', e.target.value as BillerFormInput['category'])} options={BILLER_CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABEL[c] }))} />
+                )}
+              </Field>
+              <div className="flex flex-col gap-1.5">
+                <span className="flex items-center gap-2 text-xs font-bold">
+                  Jenis penagihan <code className="rounded bg-divider px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted">billing_nature</code>
+                </span>
+                <Segmented label="Jenis penagihan" value={form.billingNature} onChange={(v) => set('billingNature', v)} options={[{ value: 'FIXED', label: 'FIXED' }, { value: 'DYNAMIC', label: 'DYNAMIC' }]} />
+              </div>
+              {form.billingNature === 'FIXED' && (
+                <Field label="Nominal tetap" tag="fixed_amount" required error={errors.fixedAmount}>
+                  {(fid) => <MoneyInput id={fid} value={form.fixedAmount} onChange={(v) => set('fixedAmount', v)} suffix="/ bulan" invalid={Boolean(errors.fixedAmount)} />}
+                </Field>
+              )}
+            </div>
+            <p className="flex items-center gap-1.5 text-xs text-muted">
+              <Info className="size-3.5" /> DYNAMIC (mis. PLN, PDAM): nominal resmi di-inquiry lewat Direct API sebelum H-X.
+            </p>
+          </Section>
+
+          <Section n={2} title="Integrasi Direct API" desc="Endpoint mitra untuk inquiry tagihan dan eksekusi debet.">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Endpoint URL" tag="endpoint_url" required error={errors.endpointUrl}>
+                {(fid) => <Input id={fid} className="font-mono text-xs" value={form.endpointUrl} aria-invalid={Boolean(errors.endpointUrl)} onChange={(e) => set('endpointUrl', e.target.value)} placeholder="https://sim-biller.bni.local/disney-hotstar/v1" />}
+              </Field>
+              <Field label="Logo URL" tag="logo_url" error={errors.logoUrl} hint="Opsional">
+                {(fid) => <Input id={fid} className="font-mono text-xs" value={form.logoUrl} aria-invalid={Boolean(errors.logoUrl)} onChange={(e) => set('logoUrl', e.target.value)} placeholder="https://…/logo.png" />}
+              </Field>
+            </div>
+          </Section>
+
+          <Section n={3} title="Validasi ID pelanggan" desc="Aturan input yang dicek di aplikasi sebelum nasabah mengaktifkan mandat.">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Regex validator" tag="regex_validator" error={errors.regexValidator}>
+                {(fid) => <Input id={fid} className="font-mono" value={form.regexValidator ?? ''} aria-invalid={Boolean(errors.regexValidator)} onChange={(e) => set('regexValidator', e.target.value)} placeholder="^08[0-9]{8,11}$" />}
+              </Field>
+              <Field label="Uji regex" hint={undefined}>
+                {(fid) => (
+                  <div className="relative">
+                    <Input id={fid} className="pr-28 font-mono" value={regexSample} onChange={(e) => setRegexSample(e.target.value)} placeholder="081234567890" />
+                    <span className="absolute top-1/2 right-2 -translate-y-1/2">
+                      <Badge tone={regexState.tone === 'success' ? 'success' : regexState.tone === 'danger' ? 'danger' : 'neutral'}>
+                        {regexState.tone === 'success' && <Check className="size-3" />}
+                        {regexState.tone === 'success' ? 'Cocok' : regexState.tone === 'danger' ? 'Gagal' : 'Uji'}
+                      </Badge>
+                    </span>
+                  </div>
+                )}
+              </Field>
+            </div>
+            <p className={cn('text-xs font-semibold', regexState.tone === 'danger' ? 'text-brand-ink' : regexState.tone === 'success' ? 'text-success' : 'text-muted')}>{regexState.text}</p>
+          </Section>
+
+          <Section n={4} title="Skema fee & settlement" desc="Pembagian biaya admin untuk Fee-Based Income BNI.">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Fee BNI" tag="bni_fee" required error={errors.bniFee}>
+                {(fid) => <MoneyInput id={fid} value={form.bniFee} onChange={(v) => set('bniFee', v)} suffix="/ transaksi" invalid={Boolean(errors.bniFee)} />}
+              </Field>
+              <Field label="Fee merchant" tag="merchant_fee" required error={errors.merchantFee}>
+                {(fid) => <MoneyInput id={fid} value={form.merchantFee} onChange={(v) => set('merchantFee', v)} suffix="/ transaksi" invalid={Boolean(errors.merchantFee)} />}
+              </Field>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-3">
+              {[
+                ['Total fee per transaksi', formatIDR(addMoney(bni, merchant), 0)],
+                ['FBI BNI per transaksi', formatIDR(bni, 0)],
+                ['Estimasi tagihan nasabah', form.billingNature === 'FIXED' ? formatIDR(addMoney(fixed, bni), 0) : 'amount + fee BNI'],
+              ].map(([k, v]) => (
+                <div key={k} className="rounded-2xl bg-canvas p-3">
+                  <p className="text-[11px] font-semibold text-muted">{k}</p>
+                  <p className="text-base font-extrabold">{v}</p>
+                </div>
+              ))}
+            </div>
+          </Section>
+
+          <Section n={5} title="Status awal" desc="Bisa diubah kapan saja dari daftar biller (circuit breaker).">
+            <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Status awal">
+              {(
+                [
+                  ['ACTIVE', 'Aktif', 'Langsung tampil dan bisa didaftarkan nasabah'],
+                  ['MAINTENANCE', 'Maintenance', 'Tersimpan, belum bisa didaftarkan nasabah'],
+                ] as const
+              ).map(([v, t, d]) => (
+                <button
+                  key={v}
+                  type="button"
+                  role="radio"
+                  aria-checked={form.status === v}
+                  onClick={() => set('status', v)}
+                  className={cn('flex items-start gap-3 rounded-2xl p-4 text-left ring-[1.5px] ring-inset', form.status === v ? 'bg-teal-soft ring-ink' : 'ring-line hover:bg-canvas')}
+                >
+                  {form.status === v ? <CheckCircle2 className="mt-0.5 size-4" /> : <Circle className="mt-0.5 size-4 text-subtle" />}
+                  <span>
+                    <span className="block text-sm font-bold">{t}</span>
+                    <span className="block text-xs text-muted">{d}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </Section>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-divider p-5">
+            <span className="text-xs text-muted">
+              Field bertanda <span className="text-brand">*</span> wajib diisi
+            </span>
+            <div className="flex gap-2">
+              <Button variant="secondary" onClick={() => navigate('/admin/billers')}>
+                Batal
+              </Button>
+              <Button type="submit" loading={save.isPending} icon={<Check className="size-4" />}>
+                Simpan Biller
+              </Button>
+            </div>
+          </div>
+        </Card>
+
+        {/* Right rail: preview + completeness */}
+        <aside className="flex flex-col gap-4">
+          <Card className="p-5">
+            <h2 className="text-base font-bold">Pratinjau di katalog nasabah</h2>
+            <p className="text-xs text-muted">Tampilan di aplikasi wondr setelah disimpan</p>
+            <div className="mt-4 flex items-center gap-3 rounded-2xl p-3 ring-2 ring-teal">
+              <BillerAvatar category={form.category} logoUrl={form.logoUrl || null} size={36} />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-bold">{form.displayName || 'Nama biller'}</p>
+                <p className="text-xs text-muted">
+                  {form.billingNature === 'FIXED' ? `${formatIDR(fixed, 0)}/bln` : 'Nominal via inquiry'} · {form.billingNature === 'FIXED' ? 'Fixed' : 'Dynamic'}
+                </p>
+              </div>
+              <Badge tone="lime">Baru</Badge>
+            </div>
+          </Card>
+          <Card className="p-5">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-bold">Kelengkapan data</h2>
+              <Badge tone={checklist.every((c) => c.ok) ? 'success' : 'brand'}>
+                {checklist.filter((c) => c.ok).length}/{checklist.length}
+              </Badge>
+            </div>
+            <ul className="mt-3 flex flex-col gap-2.5">
+              {checklist.map((c) => (
+                <li key={c.label} className="flex items-center gap-2 text-sm font-semibold">
+                  {c.ok ? <CheckCircle2 className="size-4 text-success" /> : <XCircle className="size-4 text-brand-ink" />} {c.label}
+                </li>
+              ))}
+            </ul>
+          </Card>
+          <p className="rounded-2xl bg-lime/40 p-4 text-xs text-ink-2">
+            Biller berstatus Aktif langsung dibaca katalog nasabah lewat <code className="font-mono">GET /api/v1/billers</code>, tanpa redeploy backend.
+          </p>
+        </aside>
+      </div>
+    </form>
+  )
+}

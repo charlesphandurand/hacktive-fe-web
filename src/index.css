@@ -1,0 +1,57 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap');
+@import 'tailwindcss';
+
+/* wondr by BNI design tokens — extracted from Figma "Wondr-Subsyn" (Web-admin section) */
+@theme {
+  --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  /* Neutrals */
+  --color-canvas: #f9f9f9;
+  --color-surface: #ffffff;
+  --color-ink: #0e0e0e;
+  --color-ink-2: #343434;
+  --color-muted: #676767;
+  --color-subtle: #8a8a8a;
+  --color-line: #e4e4e4;
+  --color-divider: #f0f0f0;
+  --color-track: #e9e9e9;
+
+  /* Brand */
+  --color-brand: #f15a24;
+  --color-brand-ink: #b8380a;
+  --color-brand-soft: #fdddcf;
+  --color-lime: #deee59;
+  --color-teal: #70e1e5;
+  --color-teal-soft: #eafbfc;
+  --color-blue: #9eb4f9;
+  --color-yellow: #ffc634;
+  --color-purple: #b9a3e3;
+  --color-pink: #fda9fe;
+  --color-orange: #ff8737;
+
+  /* Semantic */
+  --color-success: #137a47;
+  --color-success-soft: #e3f6ea;
+  --color-danger: #b42318;
+  --color-danger-soft: #fdecec;
+  --color-warning: #8a5a00;
+  --color-warning-soft: #fff4d6;
+
+  --radius-card: 20px;
+  --radius-tile: 12px;
+
+  --shadow-card: 0 1px 1px #0e0e0e0a, 0 4px 8px #0e0e0e0d;
+  --shadow-pop: 0 24px 60px #0e0e0e2e;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    @apply h-full;
+  }
+  body {
+    @apply bg-canvas font-sans text-ink antialiased;
+  }
+}

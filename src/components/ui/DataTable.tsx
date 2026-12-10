@@ -1,0 +1,188 @@
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Search } from 'lucide-react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import type { PaginationMeta } from '../../types/api.types'
+import { cn } from './cn'
+import { EmptyState, ErrorState, Skeleton } from './Feedback'
+
+export interface Column<T> {
+  key: string
+  header: string
+  cell: (row: T) => ReactNode
+  align?: 'left' | 'right' | 'center'
+  /** Enables client-side sort on the loaded page. */
+  sortValue?: (row: T) => string | number
+  className?: string
+  /** Hide this column inside the mobile card view (e.g. checkbox/action columns). */
+  mobileHidden?: boolean
+}
+
+export interface DataTableProps<T> {
+  columns: Column<T>[]
+  rows: T[] | undefined
+  rowKey: (row: T) => string | number
+  isLoading?: boolean
+  error?: unknown
+  onRetry?: () => void
+  empty?: { title: string; message?: string; action?: ReactNode }
+  meta?: PaginationMeta
+  onPageChange?: (page: number) => void
+  /** Debounced search box (300ms). */
+  onSearch?: (q: string) => void
+  searchPlaceholder?: string
+  toolbar?: ReactNode
+  rowClassName?: (row: T) => string | undefined
+  /** Mobile card title cell. */
+  mobileTitle?: (row: T) => ReactNode
+  /** Extra action row on mobile cards. */
+  mobileActions?: (row: T) => ReactNode
+}
+
+function useDebounced<T>(value: T, ms = 300): T {
+  const [v, setV] = useState(value)
+  useEffect(() => {
+    const t = setTimeout(() => setV(value), ms)
+    return () => clearTimeout(t)
+  }, [value, ms])
+  return v
+}
+
+const alignCls = { left: 'text-left', right: 'text-right', center: 'text-center' }
+
+export function DataTable<T>(props: DataTableProps<T>) {
+  const { columns, rows, rowKey, isLoading, error, onRetry, empty, meta, onPageChange, onSearch, searchPlaceholder, toolbar, rowClassName, mobileTitle, mobileActions } = props
+  const [q, setQ] = useState('')
+  const debounced = useDebounced(q)
+  const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(null)
+
+  useEffect(() => {
+    onSearch?.(debounced)
+    // onSearch identity is owned by the caller; only fire on debounced change
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debounced])
+
+  const sorted = useMemo(() => {
+    if (!rows || !sort) return rows
+    const col = columns.find((c) => c.key === sort.key)
+    if (!col?.sortValue) return rows
+    const get = col.sortValue
+    return [...rows].sort((a, b) => (get(a) > get(b) ? sort.dir : get(a) < get(b) ? -sort.dir : 0))
+  }, [rows, sort, columns])
+
+  const toggleSort = (key: string) => setSort((s) => (s?.key === key ? (s.dir === 1 ? { key, dir: -1 } : null) : { key, dir: 1 }))
+
+  const hasToolbar = onSearch || toolbar
+  return (
+    <div className="overflow-hidden rounded-card bg-surface shadow-card">
+      {hasToolbar && (
+        <div className="flex flex-col gap-3 border-b border-divider p-4 sm:flex-row sm:items-center">
+          {onSearch && (
+            <label className="relative flex-1 sm:max-w-xs">
+              <span className="sr-only">Cari</span>
+              <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-subtle" />
+              <input
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder={searchPlaceholder ?? 'Cari…'}
+                className="h-10 w-full rounded-full bg-white pr-4 pl-10 text-[13px] font-medium ring-[1.5px] ring-inset ring-line focus:ring-teal focus:outline-none"
+              />
+            </label>
+          )}
+          {toolbar && <div className="flex flex-wrap items-center gap-2 sm:ml-auto">{toolbar}</div>}
+        </div>
+      )}
+
+      {isLoading ? (
+        <div className="flex flex-col gap-2 p-4" role="status" aria-label="Memuat data">
+          {Array.from({ length: 6 }, (_, i) => (
+            <Skeleton key={i} className="h-11 w-full" />
+          ))}
+        </div>
+      ) : error ? (
+        <ErrorState error={error} onRetry={onRetry} />
+      ) : !sorted || sorted.length === 0 ? (
+        <EmptyState title={empty?.title ?? 'Belum ada data'} message={empty?.message} action={empty?.action} />
+      ) : (
+        <>
+          {/* Desktop: multi-column table */}
+          <div className="hidden overflow-x-auto md:block">
+            <table className="w-full text-[13px]">
+              <thead className="bg-canvas">
+                <tr>
+                  {columns.map((c) => (
+                    <th key={c.key} scope="col" className={cn('h-9 px-4 text-[11px] font-bold tracking-[0.44px] whitespace-nowrap text-muted uppercase', alignCls[c.align ?? 'left'], c.className)}>
+                      {c.sortValue ? (
+                        <button type="button" onClick={() => toggleSort(c.key)} className="inline-flex items-center gap-1 uppercase hover:text-ink">
+                          {c.header}
+                          {sort?.key === c.key && (sort.dir === 1 ? <ArrowUp className="size-3" /> : <ArrowDown className="size-3" />)}
+                        </button>
+                      ) : (
+                        c.header
+                      )}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {sorted.map((row) => (
+                  <tr key={rowKey(row)} className={cn('h-11 border-t border-divider', rowClassName?.(row))}>
+                    {columns.map((c) => (
+                      <td key={c.key} className={cn('px-4 py-2 font-semibold text-ink', alignCls[c.align ?? 'left'], c.className)}>
+                        {c.cell(row)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Mobile: card fallback */}
+          <ul className="divide-y divide-divider md:hidden">
+            {sorted.map((row) => (
+              <li key={rowKey(row)} className={cn('flex flex-col gap-2 p-4', rowClassName?.(row))}>
+                {mobileTitle && <div className="text-sm font-bold">{mobileTitle(row)}</div>}
+                <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
+                  {columns
+                    .filter((c) => !c.mobileHidden)
+                    .map((c) => (
+                      <div key={c.key} className="min-w-0">
+                        <dt className="font-bold tracking-wide text-subtle uppercase text-[10px]">{c.header}</dt>
+                        <dd className="truncate font-semibold text-ink">{c.cell(row)}</dd>
+                      </div>
+                    ))}
+                </dl>
+                {mobileActions && <div className="flex flex-wrap gap-2 pt-1">{mobileActions(row)}</div>}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      {meta && onPageChange && meta.totalPages > 0 && !isLoading && !error && (
+        <Pagination meta={meta} onPageChange={onPageChange} />
+      )}
+    </div>
+  )
+}
+
+export function Pagination({ meta, onPageChange }: { meta: PaginationMeta; onPageChange: (p: number) => void }) {
+  const from = meta.total === 0 ? 0 : (meta.page - 1) * meta.limit + 1
+  const to = Math.min(meta.page * meta.limit, meta.total)
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-divider px-4 py-3 text-xs font-semibold text-muted">
+      <span>
+        Menampilkan {from}–{to} dari {meta.total}
+      </span>
+      <div className="flex items-center gap-1.5">
+        <button type="button" aria-label="Halaman sebelumnya" disabled={meta.page <= 1} onClick={() => onPageChange(meta.page - 1)} className="flex size-8 items-center justify-center rounded-full ring-[1.5px] ring-inset ring-line disabled:opacity-40">
+          <ChevronLeft className="size-4" />
+        </button>
+        <span className="flex h-8 min-w-8 items-center justify-center rounded-full bg-lime px-2 font-bold text-ink">{meta.page}</span>
+        <span>/ {Math.max(meta.totalPages, 1)}</span>
+        <button type="button" aria-label="Halaman berikutnya" disabled={meta.page >= meta.totalPages} onClick={() => onPageChange(meta.page + 1)} className="flex size-8 items-center justify-center rounded-full ring-[1.5px] ring-inset ring-line disabled:opacity-40">
+          <ChevronRight className="size-4" />
+        </button>
+      </div>
+    </div>
+  )
+}

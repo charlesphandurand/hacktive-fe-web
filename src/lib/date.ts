@@ -1,0 +1,69 @@
+/** All display dates are WIB (Asia/Jakarta), matching the backend scheduler business date. */
+export const WIB_TZ = 'Asia/Jakarta'
+
+function fmt(opts: Intl.DateTimeFormatOptions) {
+  return new Intl.DateTimeFormat('id-ID', { timeZone: WIB_TZ, ...opts })
+}
+
+const dateTimeFmt = fmt({ day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+const dateFmt = fmt({ day: 'numeric', month: 'short', year: 'numeric' })
+const longDateFmt = fmt({ weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
+const timeFmt = fmt({ hour: '2-digit', minute: '2-digit' })
+const monthFmt = fmt({ month: 'long', year: 'numeric' })
+const isoDateFmt = new Intl.DateTimeFormat('en-CA', { timeZone: WIB_TZ, year: 'numeric', month: '2-digit', day: '2-digit' })
+
+function toDate(value: string | Date | null | undefined): Date | null {
+  if (!value) return null
+  const d = value instanceof Date ? value : new Date(value)
+  return Number.isNaN(d.getTime()) ? null : d
+}
+
+export function formatDateTimeWIB(value: string | Date | null | undefined): string {
+  const d = toDate(value)
+  return d ? `${dateTimeFmt.format(d)} WIB` : '—'
+}
+
+export function formatDateWIB(value: string | Date | null | undefined): string {
+  const d = toDate(value)
+  return d ? dateFmt.format(d) : '—'
+}
+
+export function formatLongDateWIB(value: string | Date = new Date()): string {
+  const d = toDate(value)
+  return d ? longDateFmt.format(d) : '—'
+}
+
+export function formatTimeWIB(value: string | Date | null | undefined): string {
+  const d = toDate(value)
+  return d ? timeFmt.format(d) : '—'
+}
+
+/** "2026-12" -> "Desember 2026" */
+export function formatMonthLabel(month: string): string {
+  const d = toDate(`${month}-15T12:00:00+07:00`)
+  return d ? monthFmt.format(d) : month
+}
+
+/** Today's business date in WIB as YYYY-MM-DD. */
+export function todayWIB(): string {
+  return isoDateFmt.format(new Date())
+}
+
+/** Current month in WIB as YYYY-MM. */
+export function currentMonthWIB(): string {
+  return todayWIB().slice(0, 7)
+}
+
+/** Shift a YYYY-MM-DD calendar date by n days (pure calendar math, no TZ drift). */
+export function shiftDate(isoDate: string, days: number): string {
+  const [y, m, d] = isoDate.split('-').map(Number)
+  const dt = new Date(Date.UTC(y, m - 1, d + days))
+  return dt.toISOString().slice(0, 10)
+}
+
+/** Shift a YYYY-MM month by n months. */
+export function shiftMonth(month: string, n: number): string {
+  const [y, m] = month.split('-').map(Number)
+  const dt = new Date(Date.UTC(y, m - 1 + n, 1))
+  return dt.toISOString().slice(0, 7)
+}
