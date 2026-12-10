@@ -1,5 +1,5 @@
 import { ArrowRight, CalendarCheck, CheckCheck, Download, TrendingUp, Wallet } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Bar, CartesianGrid, Cell, ComposedChart, Line, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis, type TooltipContentProps } from 'recharts'
 import type { NameType, ValueType } from 'recharts/types/component/DefaultTooltipContent'
@@ -71,15 +71,63 @@ function CategoryTooltip({ active, payload }: TooltipContentProps<ValueType, Nam
   )
 }
 
+type Range = { fromDate: string; toDate: string }
+
+/** "Rentang" popover: edits a draft, applies only a valid range, never pushes the page down. */
+function RangePopover({ value, onApply, onClose }: { value: Range; onApply: (r: Range) => void; onClose: () => void }) {
+  const [draft, setDraft] = useState(value)
+  const ref = useRef<HTMLDivElement>(null)
+  const error = !draft.fromDate || !draft.toDate || draft.fromDate > draft.toDate ? 'Tanggal mulai harus sebelum tanggal akhir' : undefined
+
+  useEffect(() => {
+    const onDown = (e: MouseEvent) => !ref.current?.parentElement?.contains(e.target as Node) && onClose()
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [onClose])
+
+  return (
+    <div ref={ref} role="dialog" aria-label="Pilih rentang tanggal" className="absolute top-11 left-0 z-30 flex w-[min(360px,calc(100vw-2rem))] flex-col gap-3 rounded-2xl bg-white p-4 shadow-pop ring-1 ring-line md:right-0 md:left-auto">
+      <div className="grid gap-2 min-[400px]:grid-cols-2">
+        <label className="flex min-w-0 flex-col gap-1 text-xs font-bold">
+          Dari
+          <Input type="date" max={todayWIB()} value={draft.fromDate} onChange={(e) => setDraft((c) => ({ ...c, fromDate: e.target.value }))} aria-invalid={!!error} />
+        </label>
+        <label className="flex min-w-0 flex-col gap-1 text-xs font-bold">
+          Sampai
+          <Input type="date" max={todayWIB()} value={draft.toDate} onChange={(e) => setDraft((c) => ({ ...c, toDate: e.target.value }))} aria-invalid={!!error} />
+        </label>
+      </div>
+      {error && (
+        <p role="alert" className="text-xs font-semibold text-brand-ink">
+          {error}
+        </p>
+      )}
+      <div className="flex justify-end gap-2">
+        <Button variant="secondary" size="sm" onClick={onClose}>
+          Batal
+        </Button>
+        <Button size="sm" disabled={!!error} onClick={() => onApply(draft)}>
+          Terapkan
+        </Button>
+      </div>
+    </div>
+  )
+}
+
 export default function BatchPage() {
   const [period, setPeriod] = useState<Period>('today')
-  const [custom, setCustom] = useState(() => rangeFor('7d'))
+  const [custom, setCustom] = useState<Range>(() => rangeFor('7d'))
+  const [rangeOpen, setRangeOpen] = useState(false)
   const [category, setCategory] = useState<BillerCategory | ''>('')
 
-  const rangeError = period === 'range' && (!custom.fromDate || !custom.toDate || custom.fromDate > custom.toDate) ? 'Tanggal mulai harus sebelum tanggal akhir' : undefined
   const dates = period === 'range' ? custom : rangeFor(period)
   const q: OverviewQuery = { ...dates, category: category || undefined }
-  const query = useOverview(q, !rangeError)
+  const query = useOverview(q)
   const d = query.data
   const slaOk = d ? toDecimal(d.kpi.successRatePercent).gte(SLA) : false
   const single = dates.fromDate === dates.toDate
@@ -101,17 +149,30 @@ export default function BatchPage() {
         }
         actions={
           <>
-            <Segmented
-              label="Periode"
-              value={period}
-              onChange={setPeriod}
-              options={[
-                { value: 'today', label: 'Hari ini' },
-                { value: '7d', label: '7 Hari' },
-                { value: '30d', label: '30 Hari' },
-                { value: 'range', label: 'Rentang' },
-              ]}
-            />
+            <div className="relative max-w-full">
+              <Segmented
+                label="Periode"
+                value={period}
+                onChange={(p) => (p === 'range' ? setRangeOpen(true) : (setPeriod(p), setRangeOpen(false)))}
+                options={[
+                  { value: 'today', label: 'Hari ini' },
+                  { value: '7d', label: '7 Hari' },
+                  { value: '30d', label: '30 Hari' },
+                  { value: 'range', label: period === 'range' ? periodLabel(custom) : 'Rentang' },
+                ]}
+              />
+              {rangeOpen && (
+                <RangePopover
+                  value={custom}
+                  onClose={() => setRangeOpen(false)}
+                  onApply={(r) => {
+                    setCustom(r)
+                    setPeriod('range')
+                    setRangeOpen(false)
+                  }}
+                />
+              )}
+            </div>
             <Select
               aria-label="Filter kategori"
               className="w-44"
@@ -126,24 +187,6 @@ export default function BatchPage() {
           </>
         }
       />
-
-      {period === 'range' && (
-        <Card className="flex flex-wrap items-end gap-3 p-4">
-          <label className="flex flex-col gap-1 text-xs font-bold">
-            Dari
-            <Input type="date" className="w-44" max={todayWIB()} value={custom.fromDate} onChange={(e) => setCustom((c) => ({ ...c, fromDate: e.target.value }))} aria-invalid={!!rangeError} />
-          </label>
-          <label className="flex flex-col gap-1 text-xs font-bold">
-            Sampai
-            <Input type="date" className="w-44" max={todayWIB()} value={custom.toDate} onChange={(e) => setCustom((c) => ({ ...c, toDate: e.target.value }))} aria-invalid={!!rangeError} />
-          </label>
-          {rangeError && (
-            <p role="alert" className="pb-3 text-xs font-semibold text-brand-ink">
-              {rangeError}
-            </p>
-          )}
-        </Card>
-      )}
 
       {query.isError && !d ? (
         <Card>
@@ -266,16 +309,16 @@ export default function BatchPage() {
               <EmptyState title="Belum ada transaksi" message="Biller teratas muncul setelah batch autodebet berjalan." />
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[720px] text-[13px]">
+                <table className="w-full text-[13px] md:min-w-[720px]">
                   <thead className="bg-canvas text-[11px] font-bold tracking-[0.44px] text-muted uppercase">
                     <tr className="h-9">
-                      <th scope="col" className="w-10 px-4 text-left">#</th>
+                      <th scope="col" className="w-10 pr-2 pl-4 text-left">#</th>
                       <th scope="col" className="px-4 text-left">Biller</th>
-                      <th scope="col" className="px-4 text-left">Kategori</th>
+                      <th scope="col" className="hidden px-4 md:table-cell text-left">Kategori</th>
                       <th scope="col" className="px-4 text-right">Terjadwal</th>
-                      <th scope="col" className="px-4 text-right">Sukses</th>
-                      <th scope="col" className="px-4 text-right">Gagal · Retry</th>
-                      <th scope="col" className="px-4 text-right">Success rate</th>
+                      <th scope="col" className="hidden px-4 md:table-cell text-right">Sukses</th>
+                      <th scope="col" className="hidden px-4 md:table-cell text-right">Gagal · Retry</th>
+                      <th scope="col" className="px-4 text-right">Success<span className="hidden md:inline"> rate</span></th>
                     </tr>
                   </thead>
                   <tbody>
@@ -283,22 +326,22 @@ export default function BatchPage() {
                       const low = toDecimal(b.successRatePercent).lt(SLA)
                       return (
                         <tr key={b.billerId} className="h-11 border-t border-divider font-semibold">
-                          <td className="px-4 text-muted">{i + 1}</td>
-                          <td className="px-4">
+                          <td className="pr-2 pl-4 text-muted">{i + 1}</td>
+                          <td className="px-2 py-2 md:px-4">
                             <span className="flex items-center gap-2.5 font-bold">
                               <BillerAvatar category={b.category} size={26} /> {b.displayName}
                             </span>
                           </td>
-                          <td className="px-4">{CATEGORY_LABEL[b.category]}</td>
+                          <td className="hidden px-4 md:table-cell">{CATEGORY_LABEL[b.category]}</td>
                           <td className="px-4 text-right">{formatNumber(b.total)}</td>
-                          <td className="px-4 text-right">{formatNumber(b.success)}</td>
-                          <td className="px-4 text-right">
+                          <td className="hidden px-4 md:table-cell text-right">{formatNumber(b.success)}</td>
+                          <td className="hidden px-4 md:table-cell text-right">
                             {formatNumber(b.failed)} · <span className={cn(b.retry > 0 && 'text-brand-ink')}>{formatNumber(b.retry)}</span>
                           </td>
                           <td className="px-4">
                             <span className="flex items-center justify-end gap-2.5">
                               <span className={cn('tabular-nums', low && 'text-brand-ink')}>{formatPercent(b.successRatePercent)}</span>
-                              <span className="h-1.5 w-14 overflow-hidden rounded-full bg-track" aria-hidden>
+                              <span className="hidden h-1.5 w-14 overflow-hidden rounded-full bg-track sm:block" aria-hidden>
                                 <span className={cn('block h-full rounded-full', low ? 'bg-brand' : 'bg-teal')} style={{ width: `${Math.min(100, Number(b.successRatePercent))}%` }} />
                               </span>
                             </span>
