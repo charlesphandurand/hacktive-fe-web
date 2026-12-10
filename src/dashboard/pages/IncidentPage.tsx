@@ -1,0 +1,278 @@
+import { ArrowRight, CheckCircle2, Pause, Power, RotateCw, ShieldCheck, WifiOff, Wrench } from 'lucide-react'
+import { useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { useBillerById } from '../../billers/billers.queries'
+import { BillerAvatar } from '../../billers/components/BillerAvatar'
+import { BillerStatusModal } from '../../billers/components/BillerStatusModal'
+import { PageHeader } from '../../components/layout/AppShell'
+import { Badge } from '../../components/ui/Badge'
+import { Button } from '../../components/ui/Button'
+import { Card, CardHeader } from '../../components/ui/Card'
+import { cn } from '../../components/ui/cn'
+import { EmptyState, ErrorState, Skeleton } from '../../components/ui/Feedback'
+import { can } from '../../lib/constants'
+import { formatTimeWIB } from '../../lib/date'
+import { formatIDR, formatIDRCompact, formatNumber, formatPercent } from '../../lib/money'
+import { useAuthStore } from '../../stores/useAuthStore'
+import { toastSuccess } from '../../stores/useUiStore'
+import { useProcessRetryQueue } from '../../transactions/transactions.queries'
+import type { BillerStatus } from '../../types/database.types'
+import { HealthBadge, LatencyText } from '../components/HealthBits'
+import { useBillerHealth, useIncident } from '../dashboard.queries'
+import type { BillerHealth, Incident } from '../dashboard.types'
+
+const ATTENTION = ['DEGRADED', 'MAINTENANCE', 'WASPADA'] as const
+const RANK: Record<string, number> = { DEGRADED: 0, MAINTENANCE: 1, WASPADA: 2 }
+
+function sinceLabel(iso: string) {
+  const mins = Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 60_000))
+  const h = Math.floor(mins / 60)
+  return `sejak ${formatTimeWIB(iso)} WIB · ${h > 0 ? `${h} jam ` : ''}${mins % 60} menit`
+}
+
+const seconds = (ms: number) => `${(ms / 1000).toLocaleString('id-ID', { maximumFractionDigits: 2 })} dtk`
+const latencyLabel = (ms: number) => (ms >= 1000 ? seconds(ms) : `${formatNumber(ms)} ms`)
+
+function headline(i: Incident['biller']) {
+  if (i.health === 'DEGRADED') return `${i.displayName} mengalami gangguan koneksi`
+  if (i.health === 'MAINTENANCE') return `${i.displayName} dalam maintenance`
+  if (i.health === 'WASPADA') return `${i.displayName} melambat`
+  return `${i.displayName} berjalan normal`
+}
+
+function LatencyCard({ data }: { data: Incident }) {
+  const points = data.latency.map((p) => ({ t: formatTimeWIB(p.at), ms: p.p95Ms }))
+  const peak = Math.max(0, ...data.latency.map((p) => p.p95Ms))
+  const now = data.biller.latencyP95Ms
+  const state = now === null ? null : now <= data.thresholdMs ? { tone: 'success' as const, label: 'Normal' } : peak > now * 2 ? { tone: 'brand' as const, label: 'Pulih sebagian' } : { tone: 'brand' as const, label: 'Gangguan' }
+  let endpoint = data.biller.endpointUrl
+  try {
+    const u = new URL(endpoint)
+    endpoint = `${u.host}${u.pathname}`
+  } catch {
+    /* keep raw value */
+  }
+  return (
+    <Card className="min-w-0 pb-4">
+      <CardHeader title={`Latensi endpoint ${data.biller.displayName} (p95)`} subtitle={`Hari ini · ${points[0]?.t ?? '—'} – ${points.at(-1)?.t ?? '—'} WIB · ${endpoint}`} action={state && <Badge tone={state.tone} dot>{state.label}</Badge>} />
+      {points.length === 0 ? (
+        <EmptyState title="Tidak ada data latensi" message="Biller sedang tidak aktif, endpoint tidak dipanggil." />
+      ) : (
+        <div className="h-56 px-2">
+          <ResponsiveContainer>
+            <AreaChart data={points} margin={{ top: 10, right: 16, bottom: 0, left: 0 }}>
+              <CartesianGrid vertical={false} stroke="#f0f0f0" />
+              <XAxis dataKey="t" tick={{ fontSize: 11, fill: '#8a8a8a' }} axisLine={false} tickLine={false} minTickGap={40} />
+              <YAxis tickFormatter={(v: number) => (v >= 1000 ? `${v / 1000} dtk` : `${v}`)} tick={{ fontSize: 11, fill: '#8a8a8a' }} axisLine={false} tickLine={false} width={56} />
+              <Tooltip formatter={(v) => [latencyLabel(Number(v)), 'p95']} labelFormatter={(l) => `${l} WIB`} />
+              <ReferenceLine y={data.thresholdMs} stroke="#137a47" strokeDasharray="4 4" label={{ value: `Normal ≤ ${data.thresholdMs} ms`, position: 'insideBottomRight', fontSize: 11, fill: '#137a47' }} />
+              <Area dataKey="ms" type="monotone" stroke="#f15a24" strokeWidth={2} fill="#fdddcf" fillOpacity={0.6} dot={false} isAnimationActive={false} />
+            </AreaChart>
+          </ResponsiveContainer>
+        </div>
+      )}
+    </Card>
+  )
+}
+
+function StatusList({ health, selected, onSelect }: { health: BillerHealth[]; selected: number | null; onSelect: (id: number) => void }) {
+  const attention = health.filter((h) => (ATTENTION as readonly string[]).includes(h.health)).sort((a, b) => RANK[a.health] - RANK[b.health])
+  const normal = health.filter((h) => h.health === 'NORMAL').length
+  return (
+    <Card>
+      <CardHeader title="Status biller" subtitle="Diperbarui tiap 10 detik" />
+      <ul className="flex flex-col px-3 pb-3">
+        {attention.map((h) => (
+          <li key={h.billerId}>
+            <button type="button" onClick={() => onSelect(h.billerId)} aria-current={h.billerId === selected} className={cn('flex w-full items-center gap-3 rounded-2xl px-2 py-2.5 text-left hover:bg-canvas', h.billerId === selected && 'bg-canvas')}>
+              <BillerAvatar category={h.category} size={32} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[13px] font-bold">{h.displayName}</span>
+                <span className="block truncate text-[11px] font-medium text-muted">
+                  {h.latencyP95Ms === null ? 'Endpoint tidak dipanggil' : `p95 ${formatNumber(h.latencyP95Ms)} ms · error ${formatPercent(h.errorRatePercent)}`}
+                </span>
+              </span>
+              <HealthBadge value={h.health} />
+            </button>
+          </li>
+        ))}
+        <li className="flex items-center gap-3 px-2 py-2.5">
+          <span className="flex size-8 items-center justify-center rounded-[10px] bg-success-soft text-success">
+            <CheckCircle2 className="size-4" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[13px] font-bold">{normal} biller lainnya</span>
+            <span className="block text-[11px] font-medium text-muted">Semua dalam ambang latensi</span>
+          </span>
+          <HealthBadge value="NORMAL" />
+        </li>
+      </ul>
+    </Card>
+  )
+}
+
+export default function IncidentPage() {
+  const role = useAuthStore((s) => s.admin?.role)
+  const canOps = can(role, 'transactions:ops')
+  const canStatus = can(role, 'billers:status')
+  const [params, setParams] = useSearchParams()
+  const health = useBillerHealth()
+  const auto = health.data?.filter((h) => (ATTENTION as readonly string[]).includes(h.health)).sort((a, b) => RANK[a.health] - RANK[b.health])[0]
+  const billerId = Number(params.get('billerId')) || auto?.billerId || null
+  const incident = useIncident(billerId)
+  const adminBiller = useBillerById(billerId)
+  const processQueue = useProcessRetryQueue()
+  const [target, setTarget] = useState<BillerStatus | null>(null)
+
+  const d = incident.data
+  const b = d?.biller
+  const select = (id: number) => setParams({ billerId: String(id) })
+
+  if (health.isError) return <ErrorState error={health.error} onRetry={() => health.refetch()} />
+  if (health.data && !billerId) {
+    return (
+      <>
+        <PageHeader title="Insiden Biller" subtitle="Pantau latensi dan error rate endpoint mitra" />
+        <Card>
+          <EmptyState icon={<ShieldCheck />} title="Tidak ada insiden aktif" message="Semua biller berjalan dalam ambang latensi dan error rate. Halaman ini diperbarui otomatis." />
+        </Card>
+        <StatusList health={health.data} selected={null} onSelect={select} />
+      </>
+    )
+  }
+
+  return (
+    <>
+      <h1 className="sr-only">Insiden Biller</h1>
+      {!d || !b ? (
+        incident.isError ? (
+          <ErrorState error={incident.error} onRetry={() => incident.refetch()} />
+        ) : (
+          <Skeleton className="h-36 rounded-card" />
+        )
+      ) : (
+        <section className={cn('flex flex-col gap-4 rounded-card p-5 ring-1 lg:flex-row lg:items-center', b.health === 'NORMAL' ? 'bg-success-soft/50 ring-success-soft' : 'bg-danger-soft/70 ring-brand-soft')}>
+          <span className={cn('flex size-[52px] shrink-0 items-center justify-center rounded-2xl text-white', b.health === 'MAINTENANCE' ? 'bg-ink-2' : b.health === 'NORMAL' ? 'bg-success' : 'bg-brand')}>
+            {b.health === 'MAINTENANCE' ? <Wrench className="size-6" /> : b.health === 'NORMAL' ? <ShieldCheck className="size-6" /> : <WifiOff className="size-6" />}
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
+              <HealthBadge value={b.health} />
+              {b.incidentSince && <span className="rounded-full bg-brand-soft px-2.5 py-0.5 text-brand-ink">504 Gateway Timeout</span>}
+              {b.incidentSince && <span className="text-brand-ink">{sinceLabel(b.incidentSince)}</span>}
+              {b.health === 'MAINTENANCE' && <span className="text-ink-2">{b.reactivateAt ? `Aktif kembali otomatis ${formatTimeWIB(b.reactivateAt)} WIB` : 'Aktif kembali manual'}</span>}
+            </div>
+            <h2 className="mt-1 text-[22px] leading-tight font-extrabold">{headline(b)}</h2>
+            <p className="mt-1 text-[13px] font-medium text-ink-2">
+              {b.latencyP95Ms !== null && (
+                <>
+                  Latensi p95 <b>{latencyLabel(b.latencyP95Ms)}</b> (normal ≤ {d.thresholdMs} ms) dan error rate <b>{formatPercent(b.errorRatePercent)}</b>.{' '}
+                </>
+              )}
+              {b.health === 'MAINTENANCE' && b.maintenanceReason && <>Alasan: {b.maintenanceReason}. </>}
+              {formatNumber(d.impact.heldTransactions)} transaksi tertahan di Retry Queue. Batch berikutnya menagih ±{formatNumber(d.impact.activeMandates)} mandat {b.displayName}.
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-col gap-2 sm:flex-row lg:flex-col">
+            {canOps && (
+              <Button
+                icon={<RotateCw className="size-4" />}
+                title="Proses ulang seluruh Retry Queue sekarang"
+                loading={processQueue.isPending}
+                disabled={d.impact.heldTransactions === 0 || b.status !== 'ACTIVE'}
+                onClick={() => processQueue.mutate(undefined, { onSuccess: (r) => toastSuccess('Retry Queue diproses', `${r.succeededCount} sukses · ${r.requeuedCount} antre ulang · ${r.failedCount} gagal`) })}
+              >
+                Switch to Retry
+              </Button>
+            )}
+            {canStatus && adminBiller.data && (b.status === 'ACTIVE' ? (
+              <Button variant="secondary" className="text-brand-ink ring-brand" icon={<Pause className="size-4" />} onClick={() => setTarget('MAINTENANCE')}>
+                Hold Batch {b.displayName}
+              </Button>
+            ) : (
+              <Button variant="secondary" icon={<Power className="size-4" />} onClick={() => setTarget('ACTIVE')}>
+                Aktifkan sekarang
+              </Button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="flex min-w-0 flex-col gap-4">
+          {d ? <LatencyCard data={d} /> : <Skeleton className="h-72 rounded-card" />}
+          <Card>
+            <CardHeader title="Log kejadian" subtitle="Hari ini, waktu WIB" />
+            {!d ? (
+              <div className="p-5 pt-0">
+                <Skeleton className="h-28" />
+              </div>
+            ) : d.events.length === 0 ? (
+              <EmptyState title="Belum ada kejadian" message="Kejadian muncul saat biller timeout, masuk Retry Queue, atau diubah statusnya." />
+            ) : (
+              <ol className="flex flex-col gap-3 px-5 pb-5">
+                {d.events.map((e) => (
+                  <li key={`${e.at}-${e.title}`} className="grid grid-cols-[44px_14px_1fr] items-start gap-2">
+                    <time className="pt-0.5 font-mono text-[11px] text-muted">{formatTimeWIB(e.at)}</time>
+                    <span className={cn('mt-1.5 size-2.5 rounded-full', { danger: 'bg-danger', warning: 'bg-brand', info: 'bg-blue', success: 'bg-teal' }[e.tone])} />
+                    <span>
+                      <span className="block text-[13px] font-bold">{e.title}</span>
+                      <span className="block text-[11.5px] font-medium text-muted">{e.detail}</span>
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </Card>
+        </div>
+
+        <div className="flex flex-col gap-4">
+          <Card>
+            <CardHeader
+              title="Dampak antrean"
+              action={
+                canOps &&
+                billerId && (
+                  <Link to={`/admin/retry-queue?billerId=${billerId}`} className="flex items-center gap-1 text-[13px] font-bold text-brand-ink">
+                    Retry Queue <ArrowRight className="size-4" />
+                  </Link>
+                )
+              }
+            />
+            {!d ? (
+              <div className="p-5 pt-0">
+                <Skeleton className="h-40" />
+              </div>
+            ) : (
+              <dl className="grid grid-cols-2 gap-3 px-5 pb-5">
+                {(
+                  [
+                    ['Transaksi tertahan', formatNumber(d.impact.heldTransactions), 'status RETRY_QUEUE', true],
+                    ['Nilai tertahan', formatIDRCompact(d.impact.heldAmount), formatIDR(d.impact.heldAmount, 0), false],
+                    ['FBI tertahan', formatIDRCompact(d.impact.heldFee), 'bni_fee transaksi tertahan', false],
+                    ['Risiko batch berikutnya', `±${formatNumber(d.impact.activeMandates)}`, `mandat ${b?.displayName ?? ''} terjadwal`, true],
+                  ] as const
+                ).map(([k, v, foot, warn]) => (
+                  <div key={k} className="min-w-0 rounded-2xl bg-canvas p-3">
+                    <dt className="text-[11px] font-semibold text-muted">{k}</dt>
+                    <dd className={cn('truncate text-xl font-extrabold', warn && d.impact.heldTransactions > 0 && 'text-brand-ink')}>{v}</dd>
+                    <dd className="truncate text-[11px] font-medium text-muted">{foot}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </Card>
+          {health.data ? <StatusList health={health.data} selected={billerId} onSelect={select} /> : <Skeleton className="h-48 rounded-card" />}
+          {b && b.latencyP95Ms !== null && (
+            <p className="px-1 text-[11px] font-medium text-muted">
+              Latensi saat ini <LatencyText ms={b.latencyP95Ms} threshold={d?.thresholdMs} /> (disimulasikan backend).
+            </p>
+          )}
+        </div>
+      </div>
+
+      {target && adminBiller.data && <BillerStatusModal biller={adminBiller.data} target={target} onClose={() => setTarget(null)} />}
+    </>
+  )
+}

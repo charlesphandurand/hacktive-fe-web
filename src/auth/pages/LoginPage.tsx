@@ -1,16 +1,13 @@
-import { ArrowRight, Building2, CalendarClock, Clock, Eye, EyeOff, Info, Lock, Mail, RefreshCw, ShieldCheck, User } from 'lucide-react'
+import { ArrowRight, Building2, CalendarClock, Clock, Eye, EyeOff, Info, Lock, RefreshCw, ShieldCheck, User } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
-import { Segmented } from '../../components/ui/Form'
 import { Logo } from '../../components/layout/Logo'
 import { homePath } from '../../components/layout/nav'
-import { toApiError, zodFieldErrors } from '../../lib/errors'
+import { describeError, zodFieldErrors } from '../../lib/errors'
 import { useAuthStore } from '../../stores/useAuthStore'
-import { useAdminLogin, useCustomerLogin } from '../auth.queries'
-import { adminLoginSchema, customerLoginSchema } from '../auth.schema'
-
-type Mode = 'ADMIN' | 'CUSTOMER'
+import { useAdminLogin } from '../auth.queries'
+import { adminLoginSchema } from '../auth.schema'
 
 const FEATURES = [
   { icon: CalendarClock, color: 'bg-lime', title: 'Monitoring batch autodebet', desc: 'Success rate, SLA, dan volume harian secara real-time' },
@@ -20,39 +17,28 @@ const FEATURES = [
 
 export default function LoginPage() {
   const [params] = useSearchParams()
-  const [mode, setMode] = useState<Mode>(params.get('as') === 'customer' ? 'CUSTOMER' : 'ADMIN')
   const [identity, setIdentity] = useState('')
   const [password, setPassword] = useState('')
   const [showPw, setShowPw] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const navigate = useNavigate()
-  const actorType = useAuthStore((s) => s.actorType)
   const role = useAuthStore((s) => s.admin?.role)
   const token = useAuthStore((s) => s.accessToken)
-  const adminLogin = useAdminLogin()
-  const customerLogin = useCustomerLogin()
-  const mutation = mode === 'ADMIN' ? adminLogin : customerLogin
+  const mutation = useAdminLogin()
 
   // Redirect only when idle: during a login mutation the onSuccess navigate handles it
-  if (token && actorType && !mutation.isPending) return <Navigate to={homePath(actorType, role)} replace />
+  if (token && role && !mutation.isPending) return <Navigate to={homePath(role)} replace />
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    if (mode === 'ADMIN') {
-      const parsed = adminLoginSchema.safeParse({ username: identity, password })
-      if (!parsed.success) return setErrors(zodFieldErrors(parsed.error))
-      setErrors({})
-      adminLogin.mutate(parsed.data, { onSuccess: (r) => navigate(homePath('ADMIN', r.admin.role), { replace: true }) })
-    } else {
-      const parsed = customerLoginSchema.safeParse({ email: identity, password })
-      if (!parsed.success) return setErrors(zodFieldErrors(parsed.error))
-      setErrors({})
-      customerLogin.mutate(parsed.data, { onSuccess: () => navigate('/app', { replace: true }) })
-    }
+    const parsed = adminLoginSchema.safeParse({ username: identity, password })
+    if (!parsed.success) return setErrors(zodFieldErrors(parsed.error))
+    setErrors({})
+    mutation.mutate(parsed.data, { onSuccess: (r) => navigate(homePath(r.admin.role), { replace: true }) })
   }
 
-  const apiError = mutation.error ? toApiError(mutation.error) : null
-  const idField = mode === 'ADMIN' ? 'username' : 'email'
+  const apiError = mutation.error ? describeError(mutation.error) : null
+  const idField = 'username'
 
   return (
     <div className="flex min-h-full">
@@ -92,36 +78,22 @@ export default function LoginPage() {
         </div>
         <form onSubmit={submit} noValidate className="flex w-full max-w-sm flex-col gap-4">
           <div>
-            <h2 className="text-2xl font-extrabold">{mode === 'ADMIN' ? 'Masuk ke Ops Portal' : 'Masuk ke wondr SubSync'}</h2>
-            <p className="text-sm text-muted">{mode === 'ADMIN' ? 'Gunakan akun staf BNI yang terdaftar.' : 'Gunakan email akun wondr Anda.'}</p>
+            <h2 className="text-2xl font-extrabold">Masuk ke Ops Portal</h2>
+            <p className="text-sm text-muted">Gunakan akun staf BNI yang terdaftar.</p>
           </div>
 
-          <Segmented
-            label="Jenis akun"
-            value={mode}
-            onChange={(m) => {
-              setMode(m)
-              setErrors({})
-              setIdentity('')
-              mutation.reset()
-            }}
-            options={[
-              { value: 'ADMIN', label: 'Staf BNI' },
-              { value: 'CUSTOMER', label: 'Nasabah' },
-            ]}
-          />
 
           <label className="flex flex-col gap-1.5 text-xs font-bold">
-            {mode === 'ADMIN' ? 'Username' : 'Email'}
+            Username
             <span className="relative">
-              {mode === 'ADMIN' ? <User className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-subtle" /> : <Mail className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-subtle" />}
+              <User className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-subtle" />
               <input
-                autoComplete={mode === 'ADMIN' ? 'username' : 'email'}
-                type={mode === 'ADMIN' ? 'text' : 'email'}
+                autoComplete="username"
+                type="text"
                 value={identity}
                 onChange={(e) => setIdentity(e.target.value)}
                 aria-invalid={Boolean(errors[idField])}
-                placeholder={mode === 'ADMIN' ? 'budi.ops' : 'nama@email.com'}
+                placeholder="contoh: budi.ops"
                 className="h-12 w-full rounded-xl pl-10 text-sm font-medium ring-[1.5px] ring-inset ring-line focus:ring-teal focus:outline-none aria-invalid:ring-brand"
               />
             </span>
@@ -150,7 +122,8 @@ export default function LoginPage() {
           {params.get('expired') && !apiError && <p className="rounded-xl bg-warning-soft p-3 text-xs font-semibold text-warning">Sesi berakhir. Silakan masuk kembali.</p>}
           {apiError && (
             <p role="alert" className="rounded-xl bg-danger-soft p-3 text-xs font-semibold text-danger">
-              {apiError.message}
+              <span className="block">{apiError.title}</span>
+              <span className="block font-medium">{apiError.hint}</span>
               {apiError.requestId && <span className="block font-mono font-medium opacity-70">ref {apiError.requestId}</span>}
             </p>
           )}
@@ -159,15 +132,10 @@ export default function LoginPage() {
             Masuk <ArrowRight className="size-4" />
           </Button>
 
-          {mode === 'ADMIN' ? (
-            <p className="flex gap-2 rounded-xl bg-canvas p-3 text-xs text-ink-2">
-              <Info className="size-4 shrink-0" /> Menu yang tampil mengikuti peran akun Anda: <b>ADMIN_OPS</b>, <b>ADMIN_BIZ</b>, atau <b>SUPER_ADMIN</b>.
+          <p className="flex gap-2 rounded-xl bg-canvas p-3 text-xs text-ink-2">
+              <Info className="size-4 shrink-0" />
+              <span>Menu yang tampil menyesuaikan peran akun Anda (Operasional, Bisnis, atau Super Admin).</span>
             </p>
-          ) : (
-            <p className="flex gap-2 rounded-xl bg-canvas p-3 text-xs text-ink-2">
-              <Info className="size-4 shrink-0" /> Pendaftaran langganan baru & verifikasi biometrik hanya tersedia di aplikasi wondr Mobile.
-            </p>
-          )}
           <p className="flex items-center justify-center gap-1.5 text-[11px] text-subtle">
             <Clock className="size-3.5" /> Sesi berakhir otomatis setelah 15 menit tidak aktif
           </p>

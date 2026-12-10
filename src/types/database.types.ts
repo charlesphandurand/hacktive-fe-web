@@ -75,6 +75,11 @@ export interface Biller {
 export interface AdminBiller extends Biller {
   endpointUrl: string
   createdAt: string
+  maintenanceReason: string | null
+  maintenanceNote: string | null
+  maintenanceAt: string | null
+  /** Scheduled automatic reactivation (BE cron, every minute). Null = manual. */
+  reactivateAt: string | null
 }
 
 /** SUBSCRIPTION_MANDATES */

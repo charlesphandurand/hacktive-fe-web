@@ -120,9 +120,18 @@ export interface TransactionReceipt extends Transaction {
   currency: string | null
   billingCycleDay: number | null
 }
+export type FailureGroup = 'TIMEOUT' | 'BALANCE' | 'REFERENCE' | 'OTHER'
 export interface RetryQueueItem extends Transaction {
   maxRetries: number
   remainingRetries: number
+  customerName: string | null
+  failureGroup: FailureGroup
+}
+export interface RetryQueueSummary {
+  total: number
+  byGroup: Record<FailureGroup, number>
+  billers: { billerId: number; billerName: string; count: number }[]
+  topTimeout: { billerId: number; billerName: string; count: number; since: string } | null
 }
 export interface ProcessRetryQueueResult {
   processedCount: number
