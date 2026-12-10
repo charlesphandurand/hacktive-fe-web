@@ -10,6 +10,7 @@ import { useBillerHealth } from '../../dashboard/dashboard.queries'
 import { useRetryQueueSummary } from '../../transactions/transactions.queries'
 import { cn } from '../ui/cn'
 import { Logo } from './Logo'
+import { NotificationBell } from './NotificationBell'
 import { navFor, type NavItem } from './nav'
 
 function initials(name?: string) {
@@ -164,6 +165,7 @@ export function AppShell() {
             <span title="Latensi biller disimulasikan oleh backend" className="hidden rounded-full bg-yellow px-2.5 py-1 text-[11px] font-extrabold tracking-wide text-ink sm:inline">
               SIMULATION
             </span>
+            <NotificationBell />
             <div className="flex items-center gap-2 border-l border-line pl-2 sm:pl-4">
               <span className="flex size-9 items-center justify-center rounded-full bg-teal text-xs font-extrabold">{initials(name)}</span>
               <span className="hidden flex-col sm:flex">
