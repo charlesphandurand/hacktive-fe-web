@@ -1,4 +1,4 @@
-import { CheckCircle2, Circle, CircleCheck, Pencil, Plus, Power, Trash2, Wrench } from 'lucide-react'
+import { Ban, CheckCircle2, Circle, CircleCheck, Pencil, Plus, Power, Trash2, Wrench } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { PageHeader } from '../../components/layout/AppShell'
@@ -10,6 +10,7 @@ import { DataTable, type Column } from '../../components/ui/DataTable'
 import { Skeleton } from '../../components/ui/Feedback'
 import { SearchInput, Select } from '../../components/ui/Form'
 import { RowMenu, type MenuItem } from '../../components/ui/Menu'
+import { Modal } from '../../components/ui/Overlay'
 import { HealthBadge, LatencyText, SettlementPill } from '../../dashboard/components/HealthBits'
 import { useBillerHealth } from '../../dashboard/dashboard.queries'
 import type { BillerHealth } from '../../dashboard/dashboard.types'
@@ -18,8 +19,9 @@ import { formatDateTimeWIB, formatTimeWIB } from '../../lib/date'
 import { formatIDRCompact, formatNumber, formatPercent } from '../../lib/money'
 import { useSchedulerStatus } from '../../scheduler/scheduler.queries'
 import { useAuthStore } from '../../stores/useAuthStore'
+import { toastSuccess } from '../../stores/useUiStore'
 import type { AdminBiller, BillerCategory, BillerStatus } from '../../types/database.types'
-import { useBillers } from '../billers.queries'
+import { useBillers, useDeleteBiller } from '../billers.queries'
 import { BillerAvatar } from '../components/BillerAvatar'
 import { BillerStatusModal } from '../components/BillerStatusModal'
 
@@ -70,6 +72,46 @@ function BatchTimeline() {
   )
 }
 
+function DeleteBillerModal({ biller, mandates, onClose }: { biller: AdminBiller; mandates?: number; onClose: () => void }) {
+  const del = useDeleteBiller()
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      icon={<Trash2 />}
+      title={`Hapus ${biller.displayName}?`}
+      subtitle={<code className="font-mono">{biller.billerCode}</code>}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Batal
+          </Button>
+          <Button
+            variant="danger"
+            icon={<Trash2 className="size-4" />}
+            loading={del.isPending}
+            onClick={() =>
+              del.mutate(biller.billerId, {
+                onSuccess: () => {
+                  toastSuccess(`${biller.displayName} dihapus`)
+                  onClose()
+                },
+              })
+            }
+          >
+            Hapus permanen
+          </Button>
+        </>
+      }
+    >
+      <p className="text-[13px] font-medium text-ink-2">
+        Biller dihapus permanen dari katalog dan tidak bisa dikembalikan. Biller yang sudah punya mandat
+        {mandates ? ` (${formatNumber(mandates)} mandat aktif)` : ''} akan ditolak; pakai <b>Nonaktifkan</b> untuk biller tersebut.
+      </p>
+    </Modal>
+  )
+}
+
 /** Right column card 2: billers in maintenance and when they come back. */
 function MaintenanceList() {
   const query = useBillers({ page: 1, limit: 50, status: 'MAINTENANCE' })
@@ -113,6 +155,7 @@ export default function BillersPage() {
   const [category, setCategory] = useState<BillerCategory | ''>('')
   const [status, setStatus] = useState<BillerStatus | ''>('')
   const [statusTarget, setStatusTarget] = useState<{ biller: AdminBiller; target: BillerStatus } | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<AdminBiller | null>(null)
   const query = useBillers({ page, limit: PAGE_SIZE, search: search || undefined, category: category || undefined, status: status || undefined })
   const health = useBillerHealth()
 
@@ -125,7 +168,8 @@ export default function BillersPage() {
     ...(canWrite ? [{ label: 'Ubah data biller', icon: <Pencil />, onSelect: () => navigate(`/admin/billers/${b.billerId}/edit`) }] : []),
     ...(canStatus && b.status === 'ACTIVE' ? [{ label: 'Ubah ke Maintenance', icon: <Wrench />, onSelect: () => setStatusTarget({ biller: b, target: 'MAINTENANCE' }) }] : []),
     ...(canStatus && b.status !== 'ACTIVE' ? [{ label: 'Aktifkan sekarang', icon: <Power />, onSelect: () => setStatusTarget({ biller: b, target: 'ACTIVE' }) }] : []),
-    ...(canWrite && b.status !== 'INACTIVE' ? [{ label: 'Nonaktifkan', icon: <Trash2 />, danger: true, onSelect: () => setStatusTarget({ biller: b, target: 'INACTIVE' }) }] : []),
+    ...(canWrite && b.status !== 'INACTIVE' ? [{ label: 'Nonaktifkan', icon: <Ban />, onSelect: () => setStatusTarget({ biller: b, target: 'INACTIVE' }) }] : []),
+    ...(canWrite ? [{ label: 'Hapus biller', icon: <Trash2 />, danger: true, onSelect: () => setDeleteTarget(b) }] : []),
   ]
 
   const num = (v: number | undefined) => (v === undefined ? <span className="text-subtle">…</span> : formatNumber(v))
@@ -271,6 +315,7 @@ export default function BillersPage() {
         </div>
       </div>
 
+      {deleteTarget && <DeleteBillerModal biller={deleteTarget} mandates={healthById.get(deleteTarget.billerId)?.activeMandates} onClose={() => setDeleteTarget(null)} />}
       {statusTarget && <BillerStatusModal biller={statusTarget.biller} target={statusTarget.target} onClose={() => setStatusTarget(null)} />}
     </>
   )

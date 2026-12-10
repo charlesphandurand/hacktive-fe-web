@@ -68,5 +68,11 @@ export function useSetBillerStatus() {
 
 export function useDeleteBiller() {
   const qc = useQueryClient()
-  return useMutation({ mutationFn: billersApi.remove, onSuccess: () => qc.invalidateQueries({ queryKey: billerKeys.all }) })
+  return useMutation({
+    mutationFn: billersApi.remove,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: billerKeys.all })
+      qc.invalidateQueries({ queryKey: dashboardKeys.all })
+    },
+  })
 }

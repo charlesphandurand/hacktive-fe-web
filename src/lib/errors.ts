@@ -86,6 +86,7 @@ const COPY: Record<string, [title: string, hint: string]> = {
   INVALID_REGEX_PATTERN: ['Pola validasi tidak valid', 'Perbaiki regex nomor pelanggan.'],
   INVALID_MONEY_VALUE: ['Nominal tidak valid', 'Isi angka dengan maksimal 2 desimal.'],
   BILLER_NOT_FOUND: ['Biller tidak ditemukan', 'Mungkin sudah dihapus. Muat ulang daftar biller.'],
+  BILLER_IN_USE: ['Biller masih punya mandat', 'Biller dengan riwayat mandat tidak bisa dihapus. Pakai Nonaktifkan.'],
   BILLER_INACTIVE: ['Biller sedang nonaktif', 'Aktifkan biller terlebih dahulu.'],
   ACCOUNT_NOT_FOUND: ['Nasabah tidak ditemukan', 'Periksa kembali CIF atau nomor rekening.'],
   MANDATE_NOT_FOUND: ['Mandat tidak ditemukan', 'Mungkin sudah dihentikan. Muat ulang halaman.'],
