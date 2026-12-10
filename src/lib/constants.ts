@@ -50,15 +50,12 @@ export const ROLE_LABEL: Record<AdminRole, string> = {
  * SUPER_ADMIN always passes (backend authorize.ts).
  */
 export const PERMISSIONS = {
+  'dashboard:view': ['ADMIN_OPS', 'ADMIN_BIZ'],
   'billers:view': ['ADMIN_OPS', 'ADMIN_BIZ'],
   'billers:write': ['ADMIN_BIZ'],
   'billers:status': ['ADMIN_OPS', 'ADMIN_BIZ'],
   'transactions:ops': ['ADMIN_OPS'],
   'scheduler:view': ['ADMIN_OPS', 'ADMIN_BIZ'],
-  'scheduler:run': ['ADMIN_OPS'],
-  'notifications:view': ['ADMIN_OPS', 'ADMIN_BIZ'],
-  'notifications:send': ['ADMIN_OPS'],
-  'analytics:view': ['ADMIN_BIZ'],
 } as const satisfies Record<string, readonly AdminRole[]>
 
 export type Permission = keyof typeof PERMISSIONS

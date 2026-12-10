@@ -1,19 +1,17 @@
+import { ShieldAlert } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
-import { EmptyState } from '../components/ui/Feedback'
 import { Card } from '../components/ui/Card'
-import { can, type Permission } from '../lib/constants'
+import { EmptyState } from '../components/ui/Feedback'
+import { ROLE_LABEL, can, type Permission } from '../lib/constants'
 import { useAuthStore } from '../stores/useAuthStore'
-import type { ActorType } from '../types/database.types'
-import { ShieldAlert } from 'lucide-react'
 
-/** Requires a session of the given actor type; otherwise sends to /login (or the actor's own area). */
-export function ProtectedRoute({ actor }: { actor: ActorType }) {
+/** Requires an admin session; otherwise sends to /login. */
+export function ProtectedRoute() {
   const token = useAuthStore((s) => s.accessToken)
-  const actorType = useAuthStore((s) => s.actorType)
+  const admin = useAuthStore((s) => s.admin)
   const location = useLocation()
-  if (!token || !actorType) return <Navigate to="/login" replace state={{ from: location.pathname }} />
-  if (actorType !== actor) return <Navigate to={actorType === 'ADMIN' ? '/admin' : '/app'} replace />
+  if (!token || !admin) return <Navigate to="/login" replace state={{ from: location.pathname }} />
   return <Outlet />
 }
 
@@ -23,7 +21,11 @@ export function RoleGuard({ permission, children }: { permission: Permission; ch
   if (!can(role, permission))
     return (
       <Card>
-        <EmptyState icon={<ShieldAlert />} title="Akses ditolak" message={`Peran ${role ?? '-'} tidak memiliki izin untuk halaman ini.`} />
+        <EmptyState
+          icon={<ShieldAlert />}
+          title="Halaman ini bukan untuk peran Anda"
+          message={`Akun ${role ? ROLE_LABEL[role] : ''} tidak punya akses ke menu ini. Pilih menu lain di sidebar.`}
+        />
       </Card>
     )
   return <>{children}</>

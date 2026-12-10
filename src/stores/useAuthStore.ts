@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
-import type { ActorType, AdminUser, User } from '../types/database.types'
+import type { AdminUser } from '../types/database.types'
 
 interface Tokens {
   accessToken: string
@@ -10,16 +10,14 @@ interface Tokens {
 interface AuthState {
   accessToken: string | null
   refreshToken: string | null
-  actorType: ActorType | null
   admin: AdminUser | null
-  user: User | null
-  setSession: (s: Tokens & { actorType: ActorType; admin?: AdminUser; user?: User }) => void
+  setSession: (s: Tokens & { admin: AdminUser }) => void
   setTokens: (t: Tokens) => void
-  setProfile: (p: { admin?: AdminUser; user?: User }) => void
+  setAdmin: (admin: AdminUser) => void
   clear: () => void
 }
 
-const empty = { accessToken: null, refreshToken: null, actorType: null, admin: null, user: null }
+const empty = { accessToken: null, refreshToken: null, admin: null }
 
 /**
  * Session state only (client state). Persisted to localStorage so a refresh keeps the session;
@@ -29,13 +27,12 @@ export const useAuthStore = create<AuthState>()(
   persist(
     (set) => ({
       ...empty,
-      setSession: ({ accessToken, refreshToken, actorType, admin, user }) =>
-        set({ accessToken, refreshToken, actorType, admin: admin ?? null, user: user ?? null }),
+      setSession: ({ accessToken, refreshToken, admin }) => set({ accessToken, refreshToken, admin }),
       setTokens: ({ accessToken, refreshToken }) => set({ accessToken, refreshToken }),
-      setProfile: ({ admin, user }) =>
-        set((s) => ({ admin: admin ?? s.admin, user: user ?? s.user })),
+      setAdmin: (admin) => set({ admin }),
       clear: () => set(empty),
     }),
-    { name: 'subsync-auth', storage: createJSONStorage(() => localStorage) },
+    // v2: admin-only session shape (old customer sessions are dropped)
+    { name: 'subsync-admin-auth', storage: createJSONStorage(() => localStorage) },
   ),
 )
