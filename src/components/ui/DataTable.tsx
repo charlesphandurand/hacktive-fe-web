@@ -142,9 +142,14 @@ export function DataTable<T>(props: DataTableProps<T>) {
           {/* Mobile: card fallback */}
           <ul className="divide-y divide-divider md:hidden">
             {sorted.map((row) => (
-              <li key={rowKey(row)} className={cn('flex flex-col gap-2 p-4', rowClassName?.(row))}>
-                {mobileTitle && <div className="text-sm font-bold">{mobileTitle(row)}</div>}
-                <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
+              <li key={rowKey(row)} className={cn('flex flex-col gap-2.5 px-4 py-3', rowClassName?.(row))}>
+                {(mobileTitle || mobileActions) && (
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0 flex-1 text-sm font-bold">{mobileTitle?.(row)}</div>
+                    {mobileActions && <div className="flex shrink-0 flex-wrap justify-end gap-2">{mobileActions(row)}</div>}
+                  </div>
+                )}
+                <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs min-[360px]:grid-cols-3">
                   {columns
                     .filter((c) => !c.mobileHidden)
                     .map((c) => (
@@ -154,7 +159,6 @@ export function DataTable<T>(props: DataTableProps<T>) {
                       </div>
                     ))}
                 </dl>
-                {mobileActions && <div className="flex flex-wrap gap-2 pt-1">{mobileActions(row)}</div>}
               </li>
             ))}
           </ul>
