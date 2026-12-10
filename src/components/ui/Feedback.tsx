@@ -1,6 +1,6 @@
 import { AlertTriangle, CheckCircle2, Inbox, Info, RotateCw, X, XCircle } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { toApiError } from '../../lib/errors'
+import { describeError } from '../../lib/errors'
 import { useUiStore } from '../../stores/useUiStore'
 import { Button } from './Button'
 import { cn } from './cn'
@@ -35,15 +35,15 @@ export function EmptyState({ title, message, action, icon }: { title: string; me
 
 /** Error state: friendly message + backend requestId + "Coba Lagi". */
 export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
-  const e = toApiError(error)
+  const e = describeError(error)
   return (
     <div role="alert" className="flex flex-col items-center justify-center gap-3 px-6 py-12 text-center">
       <div className="flex size-14 items-center justify-center rounded-full bg-danger-soft text-danger">
         <AlertTriangle className="size-6" />
       </div>
       <div>
-        <p className="text-sm font-bold text-ink">{e.status === 403 ? 'Akses ditolak untuk peran Anda' : 'Gagal memuat data'}</p>
-        <p className="mt-1 max-w-md text-xs text-muted">{e.message}</p>
+        <p className="text-sm font-bold text-ink">{e.title}</p>
+        <p className="mt-1 max-w-md text-xs text-muted">{e.hint}</p>
         <p className="mt-2 font-mono text-[11px] text-subtle">
           {e.code}
           {e.requestId && ` · ref ${e.requestId}`}

@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Search } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { pageWindow } from '../../lib/pagination'
 import type { PaginationMeta } from '../../types/api.types'
 import { cn } from './cn'
 import { EmptyState, ErrorState, Skeleton } from './Feedback'
@@ -26,6 +27,8 @@ export interface DataTableProps<T> {
   empty?: { title: string; message?: string; action?: ReactNode }
   meta?: PaginationMeta
   onPageChange?: (page: number) => void
+  /** Unit in the pagination summary, e.g. "biller". */
+  pageNoun?: string
   /** Debounced search box (300ms). */
   onSearch?: (q: string) => void
   searchPlaceholder?: string
@@ -49,7 +52,7 @@ function useDebounced<T>(value: T, ms = 300): T {
 const alignCls = { left: 'text-left', right: 'text-right', center: 'text-center' }
 
 export function DataTable<T>(props: DataTableProps<T>) {
-  const { columns, rows, rowKey, isLoading, error, onRetry, empty, meta, onPageChange, onSearch, searchPlaceholder, toolbar, rowClassName, mobileTitle, mobileActions } = props
+  const { columns, rows, rowKey, isLoading, error, onRetry, empty, meta, onPageChange, pageNoun, onSearch, searchPlaceholder, toolbar, rowClassName, mobileTitle, mobileActions } = props
   const [q, setQ] = useState('')
   const debounced = useDebounced(q)
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(null)
@@ -109,7 +112,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
               <thead className="bg-canvas">
                 <tr>
                   {columns.map((c) => (
-                    <th key={c.key} scope="col" className={cn('h-9 px-4 text-[11px] font-bold tracking-[0.44px] whitespace-nowrap text-muted uppercase', alignCls[c.align ?? 'left'], c.className)}>
+                    <th key={c.key} scope="col" className={cn('h-9 px-3 text-[11px] font-bold tracking-[0.44px] whitespace-nowrap text-muted uppercase', alignCls[c.align ?? 'left'], c.className)}>
                       {c.sortValue ? (
                         <button type="button" onClick={() => toggleSort(c.key)} className="inline-flex items-center gap-1 uppercase hover:text-ink">
                           {c.header}
@@ -126,7 +129,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
                 {sorted.map((row) => (
                   <tr key={rowKey(row)} className={cn('h-11 border-t border-divider', rowClassName?.(row))}>
                     {columns.map((c) => (
-                      <td key={c.key} className={cn('px-4 py-2 font-semibold text-ink', alignCls[c.align ?? 'left'], c.className)}>
+                      <td key={c.key} className={cn('px-3 py-2 font-semibold text-ink', alignCls[c.align ?? 'left'], c.className)}>
                         {c.cell(row)}
                       </td>
                     ))}
@@ -159,30 +162,49 @@ export function DataTable<T>(props: DataTableProps<T>) {
       )}
 
       {meta && onPageChange && meta.totalPages > 0 && !isLoading && !error && (
-        <Pagination meta={meta} onPageChange={onPageChange} />
+        <Pagination meta={meta} onPageChange={onPageChange} noun={pageNoun} />
       )}
     </div>
   )
 }
 
-export function Pagination({ meta, onPageChange }: { meta: PaginationMeta; onPageChange: (p: number) => void }) {
+const pageBtn = 'flex size-8 items-center justify-center rounded-full text-xs font-bold ring-[1.5px] ring-inset ring-line transition hover:bg-divider disabled:pointer-events-none disabled:opacity-40'
+
+export function Pagination({ meta, onPageChange, noun = 'data' }: { meta: PaginationMeta; onPageChange: (p: number) => void; noun?: string }) {
   const from = meta.total === 0 ? 0 : (meta.page - 1) * meta.limit + 1
   const to = Math.min(meta.page * meta.limit, meta.total)
+  const totalPages = Math.max(meta.totalPages, 1)
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-divider px-4 py-3 text-xs font-semibold text-muted">
+    <nav aria-label="Navigasi halaman" className="flex flex-wrap items-center justify-between gap-3 border-t border-divider px-4 py-3 text-xs font-semibold text-muted">
       <span>
-        Menampilkan {from}–{to} dari {meta.total}
+        Menampilkan {from}–{to} dari {meta.total} {noun}
       </span>
       <div className="flex items-center gap-1.5">
-        <button type="button" aria-label="Halaman sebelumnya" disabled={meta.page <= 1} onClick={() => onPageChange(meta.page - 1)} className="flex size-8 items-center justify-center rounded-full ring-[1.5px] ring-inset ring-line disabled:opacity-40">
+        <button type="button" aria-label="Halaman sebelumnya" disabled={meta.page <= 1} onClick={() => onPageChange(meta.page - 1)} className={pageBtn}>
           <ChevronLeft className="size-4" />
         </button>
-        <span className="flex h-8 min-w-8 items-center justify-center rounded-full bg-lime px-2 font-bold text-ink">{meta.page}</span>
-        <span>/ {Math.max(meta.totalPages, 1)}</span>
-        <button type="button" aria-label="Halaman berikutnya" disabled={meta.page >= meta.totalPages} onClick={() => onPageChange(meta.page + 1)} className="flex size-8 items-center justify-center rounded-full ring-[1.5px] ring-inset ring-line disabled:opacity-40">
+        {pageWindow(meta.page, totalPages).map((p, i) =>
+          p === null ? (
+            <span key={`gap-${i}`} className="px-0.5 text-subtle" aria-hidden>
+              …
+            </span>
+          ) : (
+            <button
+              key={p}
+              type="button"
+              aria-label={`Halaman ${p}`}
+              aria-current={p === meta.page ? 'page' : undefined}
+              onClick={() => onPageChange(p)}
+              className={cn(pageBtn, 'min-w-8 px-2', p === meta.page ? 'bg-lime text-ink ring-lime hover:bg-lime' : 'text-ink-2')}
+            >
+              {p}
+            </button>
+          ),
+        )}
+        <button type="button" aria-label="Halaman berikutnya" disabled={meta.page >= totalPages} onClick={() => onPageChange(meta.page + 1)} className={pageBtn}>
           <ChevronRight className="size-4" />
         </button>
       </div>
-    </div>
+    </nav>
   )
 }

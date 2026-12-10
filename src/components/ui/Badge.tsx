@@ -27,7 +27,7 @@ const STATUS: Record<string, { tone: Tone; label: string }> = {
   ACTIVE: { tone: 'success', label: 'Aktif' },
   PAUSED: { tone: 'warning', label: 'Dijeda' },
   TERMINATED: { tone: 'neutral', label: 'Berhenti' },
-  MAINTENANCE: { tone: 'warning', label: 'Maintenance' },
+  MAINTENANCE: { tone: 'neutral', label: 'Maintenance' },
   INACTIVE: { tone: 'neutral', label: 'Nonaktif' },
   SUCCESS: { tone: 'success', label: 'Sukses' },
   FAILED: { tone: 'danger', label: 'Gagal' },
