@@ -157,7 +157,7 @@ function BillerForm({ existing }: { existing: AdminBiller | null }) {
               </Field>
               <Field label="Kategori" required>
                 {(fid) => (
-                  <Select id={fid} className="h-11 rounded-xl" value={form.category} onChange={(e) => set('category', e.target.value as BillerFormInput['category'])} options={BILLER_CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABEL[c] }))} />
+                  <Select id={fid} size="lg" value={form.category} onChange={(v) => v && set('category', v)} options={BILLER_CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABEL[c] }))} />
                 )}
               </Field>
               <div className="flex flex-col gap-1.5">

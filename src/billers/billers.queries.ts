@@ -2,7 +2,8 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import type { Paginated } from '../types/api.types'
 import type { AdminBiller, BillerStatus } from '../types/database.types'
 import type { BillerListQuery, BillerUpsertPayload } from '../types/feature.types'
-import { billersApi } from './billers.api'
+import { dashboardKeys } from '../dashboard/dashboard.queries'
+import { billersApi, type BillerStatusPayload } from './billers.api'
 
 export const billerKeys = {
   all: ['billers'] as const,
@@ -10,7 +11,8 @@ export const billerKeys = {
 }
 
 export function useBillers(q: BillerListQuery) {
-  return useQuery({ queryKey: billerKeys.list(q), queryFn: () => billersApi.list(q), placeholderData: keepPreviousData })
+  // Polled so status changes from other admins / the reactivation cron show up without a reload.
+  return useQuery({ queryKey: billerKeys.list(q), queryFn: () => billersApi.list(q), placeholderData: keepPreviousData, refetchInterval: 30_000 })
 }
 
 /**
@@ -36,7 +38,7 @@ export function useSaveBiller() {
     mutationFn: async ({ id, body, initialStatus }: { id?: number; body: BillerUpsertPayload; initialStatus?: BillerStatus }) => {
       const saved = id ? await billersApi.update(id, body) : await billersApi.create(body)
       // POST /admin/billers has no status field: apply a non-ACTIVE initial status in a second call
-      if (!id && initialStatus && initialStatus !== saved.status) return billersApi.setStatus(saved.billerId, initialStatus)
+      if (!id && initialStatus && initialStatus !== saved.status) return billersApi.setStatus(saved.billerId, { status: initialStatus })
       return saved
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: billerKeys.all }),
@@ -47,7 +49,7 @@ export function useSaveBiller() {
 export function useSetBillerStatus() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, status }: { id: number; status: BillerStatus }) => billersApi.setStatus(id, status),
+    mutationFn: ({ id, ...body }: { id: number } & BillerStatusPayload) => billersApi.setStatus(id, body),
     onMutate: async ({ id, status }) => {
       await qc.cancelQueries({ queryKey: billerKeys.all })
       const snapshot = qc.getQueriesData<Paginated<AdminBiller>>({ queryKey: billerKeys.all })
@@ -57,7 +59,10 @@ export function useSetBillerStatus() {
       return { snapshot }
     },
     onError: (_e, _v, ctx) => ctx?.snapshot.forEach(([key, data]) => qc.setQueryData(key, data)),
-    onSettled: () => qc.invalidateQueries({ queryKey: billerKeys.all }),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: billerKeys.all })
+      qc.invalidateQueries({ queryKey: dashboardKeys.all })
+    },
   })
 }
 
