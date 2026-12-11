@@ -13,6 +13,7 @@ const RetryQueuePage = lazy(() => import('../transactions/pages/RetryQueuePage')
 const BillersPage = lazy(() => import('../billers/pages/BillersPage'))
 const BillerFormPage = lazy(() => import('../billers/pages/BillerFormPage'))
 const IncidentPage = lazy(() => import('../dashboard/pages/IncidentPage'))
+const ProfilePage = lazy(() => import('../admin-users/pages/ProfilePage'))
 
 const page = (el: ReactNode) => <Suspense fallback={<SkeletonBlock rows={6} />}>{el}</Suspense>
 const guarded = (permission: Permission, el: ReactNode) => page(<RoleGuard permission={permission}>{el}</RoleGuard>)
@@ -38,6 +39,8 @@ export const router = createBrowserRouter([
           { path: 'billers/new', element: guarded('billers:write', <BillerFormPage />) },
           { path: 'billers/:billerId/edit', element: guarded('billers:write', <BillerFormPage />) },
           { path: 'incidents', element: guarded('dashboard:view', <IncidentPage />) },
+          // Every admin role: own profile + password; SUPER_ADMIN also manages admin users.
+          { path: 'profile', element: page(<ProfilePage />) },
         ],
       },
     ],

@@ -1,6 +1,6 @@
 import { ChevronRight, Clock, LogOut, Menu, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useLogout, useMe } from '../../auth/auth.queries'
 import { can, ROLE_LABEL } from '../../lib/constants'
 import { formatLongDateWIB, formatTimeWIB } from '../../lib/date'
@@ -90,13 +90,13 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         ))}
       </nav>
       <div className="p-4">
-        <div className="flex items-center gap-3 rounded-2xl bg-teal-soft p-3">
+        <Link to="/admin/profile" title="Profil & pengguna" className="flex items-center gap-3 rounded-2xl bg-teal-soft p-3 hover:ring-[1.5px] hover:ring-teal">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-teal text-xs font-extrabold">{initials(name)}</span>
           <span className="min-w-0">
             <span className="block truncate text-[13px] font-bold">{name}</span>
             <span className="block truncate text-[11px] font-semibold text-muted">{roleLine}</span>
           </span>
-        </div>
+        </Link>
       </div>
     </div>
   )
@@ -113,7 +113,9 @@ export function AppShell() {
   const logout = useLogout()
   const now = useClock()
   const { role, name, handle } = useSessionView()
-  const current = navFor(role).find((i) => location.pathname.startsWith(i.to))
+  const current = location.pathname.startsWith('/admin/profile')
+    ? { group: 'Akun', label: 'Profil & Pengguna' }
+    : navFor(role).find((i) => location.pathname.startsWith(i.to))
 
   useEffect(() => setMobileNavOpen(false), [location.pathname, setMobileNavOpen])
 
@@ -167,11 +169,13 @@ export function AppShell() {
             </span>
             <NotificationBell />
             <div className="flex items-center gap-2 border-l border-line pl-2 sm:pl-4">
-              <span className="flex size-9 items-center justify-center rounded-full bg-teal text-xs font-extrabold">{initials(name)}</span>
-              <span className="hidden flex-col sm:flex">
-                <span className="text-[13px] leading-4 font-bold">{name}</span>
-                <span className="text-[11px] font-semibold text-muted">{handle}</span>
-              </span>
+              <Link to="/admin/profile" aria-label="Profil saya" title="Profil & pengguna" className="flex items-center gap-2 rounded-full hover:opacity-80">
+                <span className="flex size-9 items-center justify-center rounded-full bg-teal text-xs font-extrabold">{initials(name)}</span>
+                <span className="hidden flex-col sm:flex">
+                  <span className="text-[13px] leading-4 font-bold">{name}</span>
+                  <span className="text-[11px] font-semibold text-muted">{handle}</span>
+                </span>
+              </Link>
               <button
                 type="button"
                 aria-label="Keluar"
