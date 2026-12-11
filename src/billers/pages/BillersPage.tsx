@@ -12,11 +12,12 @@ import { SearchInput, Select } from '../../components/ui/Form'
 import { RowMenu, type MenuItem } from '../../components/ui/Menu'
 import { Modal } from '../../components/ui/Overlay'
 import { HealthBadge, LatencyText, SettlementPill } from '../../dashboard/components/HealthBits'
-import { useBillerHealth } from '../../dashboard/dashboard.queries'
+import { LIVE_MS, useBillerHealth } from '../../dashboard/dashboard.queries'
 import type { BillerHealth } from '../../dashboard/dashboard.types'
 import { BILLER_CATEGORIES, BILLER_STATUSES, can, CATEGORY_LABEL } from '../../lib/constants'
 import { formatDateTimeWIB, formatTimeWIB } from '../../lib/date'
 import { formatIDRCompact, formatNumber, formatPercent } from '../../lib/money'
+import { defaultPageSize } from '../../lib/pagination'
 import { useSchedulerStatus } from '../../scheduler/scheduler.queries'
 import { useAuthStore } from '../../stores/useAuthStore'
 import { toastSuccess } from '../../stores/useUiStore'
@@ -26,7 +27,6 @@ import { BillerAvatar } from '../components/BillerAvatar'
 import { BillerStatusModal } from '../components/BillerStatusModal'
 
 const STATUS_LABEL: Record<BillerStatus, string> = { ACTIVE: 'Aktif', MAINTENANCE: 'Maintenance', INACTIVE: 'Nonaktif' }
-const PAGE_SIZE = 10
 
 type Row = AdminBiller & { health?: BillerHealth }
 
@@ -72,7 +72,7 @@ function BatchTimeline() {
   )
 }
 
-function DeleteBillerModal({ biller, mandates, onClose }: { biller: AdminBiller; mandates?: number; onClose: () => void }) {
+function DeleteBillerModal({ biller, onClose }: { biller: AdminBiller; onClose: () => void }) {
   const del = useDeleteBiller()
   return (
     <Modal
@@ -99,14 +99,14 @@ function DeleteBillerModal({ biller, mandates, onClose }: { biller: AdminBiller;
               })
             }
           >
-            Hapus permanen
+            Hapus biller
           </Button>
         </>
       }
     >
       <p className="text-[13px] font-medium text-ink-2">
-        Biller dihapus permanen dari katalog dan tidak bisa dikembalikan. Biller yang sudah punya mandat
-        {mandates ? ` (${formatNumber(mandates)} mandat aktif)` : ''} akan ditolak; pakai <b>Nonaktifkan</b> untuk biller tersebut.
+        Biller disembunyikan dari katalog nasabah (soft delete, status <b>Nonaktif</b>). Data, mandat, dan riwayat transaksi tetap
+        tersimpan; biller bisa diaktifkan kembali kapan saja.
       </p>
     </Modal>
   )
@@ -151,25 +151,27 @@ export default function BillersPage() {
   const canStatus = can(role, 'billers:status')
   const navigate = useNavigate()
   const [page, setPage] = useState(1)
+  const [limit, setLimit] = useState(defaultPageSize)
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState<BillerCategory | ''>('')
   const [status, setStatus] = useState<BillerStatus | ''>('')
   const [statusTarget, setStatusTarget] = useState<{ biller: AdminBiller; target: BillerStatus } | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<AdminBiller | null>(null)
-  const query = useBillers({ page, limit: PAGE_SIZE, search: search || undefined, category: category || undefined, status: status || undefined })
+  const query = useBillers({ page, limit, search: search || undefined, category: category || undefined, status: status || undefined })
   const health = useBillerHealth()
 
   const healthById = new Map(health.data?.map((h) => [h.billerId, h]))
   const rows: Row[] | undefined = query.data?.items.map((b) => ({ ...b, health: healthById.get(b.billerId) }))
   const totalMandates = health.data?.reduce((n, h) => n + h.activeMandates, 0) ?? 0
-  const settledNormal = health.data?.filter((h) => h.settlement === 'NORMAL').length ?? 0
+  const scoped = health.data?.filter((h) => (!category || h.category === category) && (!status || h.status === status)) ?? []
+  const settledNormal = scoped.filter((h) => h.settlement === 'NORMAL').length
 
   const menu = (b: AdminBiller): MenuItem[] => [
     ...(canWrite ? [{ label: 'Ubah data biller', icon: <Pencil />, onSelect: () => navigate(`/admin/billers/${b.billerId}/edit`) }] : []),
     ...(canStatus && b.status === 'ACTIVE' ? [{ label: 'Ubah ke Maintenance', icon: <Wrench />, onSelect: () => setStatusTarget({ biller: b, target: 'MAINTENANCE' }) }] : []),
     ...(canStatus && b.status !== 'ACTIVE' ? [{ label: 'Aktifkan sekarang', icon: <Power />, onSelect: () => setStatusTarget({ biller: b, target: 'ACTIVE' }) }] : []),
-    ...(canWrite && b.status !== 'INACTIVE' ? [{ label: 'Nonaktifkan', icon: <Ban />, onSelect: () => setStatusTarget({ biller: b, target: 'INACTIVE' }) }] : []),
-    ...(canWrite ? [{ label: 'Hapus biller', icon: <Trash2 />, danger: true, onSelect: () => setDeleteTarget(b) }] : []),
+    ...(canStatus && b.status !== 'INACTIVE' ? [{ label: 'Nonaktifkan', icon: <Ban />, onSelect: () => setStatusTarget({ biller: b, target: 'INACTIVE' }) }] : []),
+    ...(canWrite && b.status !== 'INACTIVE' ? [{ label: 'Hapus biller', icon: <Trash2 />, danger: true, onSelect: () => setDeleteTarget(b) }] : []),
   ]
 
   const num = (v: number | undefined) => (v === undefined ? <span className="text-subtle">…</span> : formatNumber(v))
@@ -272,7 +274,7 @@ export default function BillersPage() {
         }
       />
 
-      <div className="grid items-start gap-5 2xl:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="grid grid-cols-1 items-start gap-5 2xl:grid-cols-[minmax(0,1fr)_300px]">
         <div className="flex min-w-0 flex-col gap-2">
           <DataTable
             columns={columns}
@@ -283,6 +285,10 @@ export default function BillersPage() {
             onRetry={() => query.refetch()}
             meta={query.data?.meta}
             onPageChange={setPage}
+            onLimitChange={(n) => {
+              setLimit(n)
+              setPage(1)
+            }}
             pageNoun="biller"
             rowClassName={(b) => (b.health?.settlement === 'TERTUNDA' ? 'bg-brand-soft/30' : undefined)}
             mobileTitle={(b) => (
@@ -303,19 +309,23 @@ export default function BillersPage() {
               ) : undefined,
             }}
           />
-          {health.data && (
-            <p className="flex items-center justify-end gap-1.5 px-1 text-xs font-semibold text-success">
-              <CircleCheck className="size-4" /> {settledNormal} dari {health.data.length} biller settlement normal · latensi diperbarui tiap 10 detik
+          {health.data && scoped.length > 0 && (
+            <p className={cn('flex items-start gap-1.5 px-1 text-xs font-semibold md:justify-end', settledNormal === scoped.length ? 'text-success' : 'text-ink-2')}>
+              <CircleCheck className="mt-px size-4 shrink-0" />
+              <span>
+                {formatNumber(settledNormal)} dari {formatNumber(scoped.length)} biller{category || status ? ' (sesuai filter)' : ''} settlement normal
+                <span className="text-muted"> · latensi diperbarui tiap {LIVE_MS.health / 1000} detik</span>
+              </span>
             </p>
           )}
         </div>
-        <div className="grid items-start gap-5 md:grid-cols-2 2xl:grid-cols-1">
+        <div className="grid min-w-0 grid-cols-1 items-start gap-5 md:grid-cols-2 2xl:grid-cols-1">
           <BatchTimeline />
           <MaintenanceList />
         </div>
       </div>
 
-      {deleteTarget && <DeleteBillerModal biller={deleteTarget} mandates={healthById.get(deleteTarget.billerId)?.activeMandates} onClose={() => setDeleteTarget(null)} />}
+      {deleteTarget && <DeleteBillerModal biller={deleteTarget} onClose={() => setDeleteTarget(null)} />}
       {statusTarget && <BillerStatusModal biller={statusTarget.biller} target={statusTarget.target} onClose={() => setStatusTarget(null)} />}
     </>
   )

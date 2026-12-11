@@ -110,7 +110,7 @@ function BillerForm({ existing }: { existing: AdminBiller | null }) {
     { label: 'Endpoint Direct API', ok: /^https?:\/\/.+/i.test(form.endpointUrl) },
     { label: 'Regex teruji', ok: !form.regexValidator || regexState.tone === 'success' },
     { label: 'Skema fee', ok: normalizeMoneyInput(form.bniFee) !== null && normalizeMoneyInput(form.merchantFee) !== null },
-    { label: 'Status awal', ok: true },
+    ...(existing ? [] : [{ label: 'Status awal', ok: true }]),
   ]
 
   const submit = (e: FormEvent) => {
@@ -120,7 +120,7 @@ function BillerForm({ existing }: { existing: AdminBiller | null }) {
     setErrors({})
     const { status, ...body } = parsed.data
     save.mutate(
-      { id: existing?.billerId, body, initialStatus: status },
+      { id: existing?.billerId, body, initialStatus: existing ? undefined : status },
       {
         onSuccess: (b) => {
           toastSuccess(existing ? 'Biller diperbarui' : 'Biller berhasil ditambahkan', `${b.displayName} (${b.billerCode}) tersimpan di katalog.`)
@@ -233,6 +233,7 @@ function BillerForm({ existing }: { existing: AdminBiller | null }) {
             </div>
           </Section>
 
+          {!existing && (
           <Section n={5} title="Status awal" desc="Bisa diubah kapan saja dari daftar biller (circuit breaker).">
             <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Status awal">
               {(
@@ -258,6 +259,7 @@ function BillerForm({ existing }: { existing: AdminBiller | null }) {
               ))}
             </div>
           </Section>
+          )}
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-divider p-5">
             <span className="text-xs text-muted">

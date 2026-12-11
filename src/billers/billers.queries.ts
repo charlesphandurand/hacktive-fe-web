@@ -17,17 +17,19 @@ export function useBillers(q: BillerListQuery) {
 
 /**
  * Backend has no admin GET /admin/billers/:id, so the edit form reads from the catalog.
- * shortcut: scans first 100 billers, upgrade when BE adds GET /admin/billers/:id.
+ * shortcut: pages through the catalog 100 at a time, upgrade when BE adds GET /admin/billers/:id.
  */
 export function useBillerById(id: number | null) {
   return useQuery({
     queryKey: [...billerKeys.all, 'by-id', id],
     enabled: id !== null,
     queryFn: async () => {
-      const page = await billersApi.list({ page: 1, limit: 100 })
-      const found = page.items.find((b) => b.billerId === id)
-      if (!found) throw new Error('Biller tidak ditemukan')
-      return found
+      for (let page = 1; ; page++) {
+        const res = await billersApi.list({ page, limit: 100 })
+        const found = res.items.find((b) => b.billerId === id)
+        if (found) return found
+        if (page >= res.meta.totalPages) throw new Error('Biller tidak ditemukan')
+      }
     },
   })
 }
@@ -38,7 +40,7 @@ export function useSaveBiller() {
     mutationFn: async ({ id, body, initialStatus }: { id?: number; body: BillerUpsertPayload; initialStatus?: BillerStatus }) => {
       const saved = id ? await billersApi.update(id, body) : await billersApi.create(body)
       // POST /admin/billers has no status field: apply a non-ACTIVE initial status in a second call
-      if (!id && initialStatus && initialStatus !== saved.status) return billersApi.setStatus(saved.billerId, { status: initialStatus })
+      if (!id && initialStatus && initialStatus !== saved.status) return billersApi.setStatus(saved.billerId, { status: initialStatus, reason: 'Status awal saat biller didaftarkan' })
       return saved
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: billerKeys.all }),

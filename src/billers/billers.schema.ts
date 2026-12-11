@@ -1,13 +1,15 @@
 import { z } from 'zod'
-import { normalizeMoneyInput } from '../lib/money'
+import { normalizeMoneyInput, toDecimal } from '../lib/money'
 
-const money = (label: string) =>
+/** max = Oracle column cap: NUMBER(15,2) for FIXED_AMOUNT, NUMBER(8,2) for fees. */
+const money = (label: string, max: string) =>
   z
     .string()
     .trim()
     .min(1, `${label} wajib diisi`)
     .refine((v) => normalizeMoneyInput(v) !== null, `${label} harus angka ≥ 0 dengan maks. 2 desimal`)
     .transform((v) => normalizeMoneyInput(v)!)
+    .refine((v) => toDecimal(v).lte(max), `${label} maksimal ${max}`)
 
 const httpUrl = z
   .string()
@@ -38,9 +40,9 @@ export const billerFormSchema = z
     displayName: z.string().trim().min(2, 'Minimal 2 karakter').max(100),
     category: z.enum(['STREAMING', 'UTILITIES', 'SAAS', 'TELCO']),
     billingNature: z.enum(['FIXED', 'DYNAMIC']),
-    fixedAmount: money('Nominal tetap'),
-    bniFee: money('Fee BNI'),
-    merchantFee: money('Fee merchant'),
+    fixedAmount: money('Nominal tetap', '9999999999999.99'),
+    bniFee: money('Fee BNI', '999999.99'),
+    merchantFee: money('Fee merchant', '999999.99'),
     regexValidator: z
       .string()
       .trim()
@@ -55,6 +57,7 @@ export const billerFormSchema = z
       .pipe(httpUrl.nullable()),
     status: z.enum(['ACTIVE', 'MAINTENANCE']),
   })
+  // BE: 400 FIXED_AMOUNT_REQUIRED (billers.service.ts) / BILLERS.md §5.2
+  .refine((v) => v.billingNature !== 'FIXED' || toDecimal(v.fixedAmount).gt(0), { message: 'Nominal tetap wajib > 0 untuk biller Fixed', path: ['fixedAmount'] })
 
 export type BillerFormInput = z.input<typeof billerFormSchema>
-export type BillerFormOutput = z.output<typeof billerFormSchema>
