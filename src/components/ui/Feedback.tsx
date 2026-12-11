@@ -58,26 +58,6 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
   )
 }
 
-/** Renders loading / error / empty / success for one query in a single line at the call site. */
-export function QueryState<T>({
-  query,
-  isEmpty,
-  empty,
-  loading,
-  children,
-}: {
-  query: { isPending: boolean; isError: boolean; error: unknown; data: T | undefined; refetch: () => unknown }
-  isEmpty?: (data: T) => boolean
-  empty?: ReactNode
-  loading?: ReactNode
-  children: (data: T) => ReactNode
-}) {
-  if (query.isPending) return <>{loading ?? <SkeletonBlock />}</>
-  if (query.isError || query.data === undefined) return <ErrorState error={query.error} onRetry={() => query.refetch()} />
-  if (isEmpty?.(query.data)) return <>{empty ?? <EmptyState title="Belum ada data" />}</>
-  return <>{children(query.data)}</>
-}
-
 const toastIcon = {
   success: <CheckCircle2 className="size-5 text-[#3ddc84]" />,
   error: <XCircle className="size-5 text-[#ff8a65]" />,

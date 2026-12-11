@@ -60,20 +60,11 @@ export function addMoney(a: MoneyInput, b: MoneyInput): string {
   return toDecimal(a).plus(toDecimal(b)).toFixed(2)
 }
 
-/** Chart-only conversion (Recharts needs numbers). Never feed the result back into money math. */
-export function moneyToChartNumber(value: MoneyInput): number {
-  return toDecimal(value).toNumber()
-}
-
 /** Normalizes user input ("1.500" / "1500,5") into backend format "1500.50"; null if invalid. */
 export function normalizeMoneyInput(raw: string): string | null {
   const cleaned = raw.trim().replace(/\./g, '').replace(',', '.')
   if (!MONEY_INPUT_REGEX.test(cleaned)) return null
   return new Decimal(cleaned).toFixed(2)
-}
-
-export function isValidMoneyInput(raw: string): boolean {
-  return normalizeMoneyInput(raw) !== null
 }
 
 /** "12.40" -> "12,40%" */

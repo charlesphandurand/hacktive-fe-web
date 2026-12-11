@@ -8,11 +8,9 @@ export type ActorType = 'CUSTOMER' | 'ADMIN'
 export type UserStatus = 'ACTIVE' | 'SUSPENDED'
 export type AdminRole = 'ADMIN_OPS' | 'ADMIN_BIZ' | 'SUPER_ADMIN'
 export type AdminStatus = 'ACTIVE' | 'SUSPENDED'
-export type AccountStatus = 'ACTIVE' | 'DORMANT' | 'BLOCKED'
 export type BillerCategory = 'STREAMING' | 'UTILITIES' | 'SAAS' | 'TELCO'
 export type BillingNature = 'FIXED' | 'DYNAMIC'
 export type BillerStatus = 'ACTIVE' | 'MAINTENANCE' | 'INACTIVE'
-export type MandateStatus = 'ACTIVE' | 'PAUSED' | 'TERMINATED'
 export type TransactionStatus = 'PENDING' | 'SUCCESS' | 'FAILED' | 'RETRY_QUEUE'
 export type NotificationCategory =
   | 'SUBSCRIPTION'
@@ -44,17 +42,6 @@ export interface AdminUser {
   status: AdminStatus
 }
 
-/** ACCOUNTS */
-export interface Account {
-  accountId: number
-  accountNumber: string
-  accountType: string
-  balance: Money
-  currency: string
-  status: AccountStatus
-  createdAt: string
-}
-
 /** BILLERS (customer catalog DTO) */
 export interface Biller {
   billerId: number
@@ -80,25 +67,6 @@ export interface AdminBiller extends Biller {
   maintenanceAt: string | null
   /** Scheduled automatic reactivation (BE cron, every minute). Null = manual. */
   reactivateAt: string | null
-}
-
-/** SUBSCRIPTION_MANDATES */
-export interface Mandate {
-  mandateId: number
-  accountId: number
-  billerId: number
-  billerCode: string
-  billerName: string
-  category: BillerCategory
-  billingNature: BillingNature
-  customerRefNumber: string
-  billingCycleDay: number
-  isBiometricVerified: boolean
-  status: MandateStatus
-  lastDetectedAmount: Money
-  bniFee: Money
-  estimatedTotal: Money
-  createdAt: string
 }
 
 /** TRANSACTIONS */
@@ -140,14 +108,4 @@ export interface Notification {
   isRead: boolean
   readAt: string | null
   createdAt: string
-}
-
-/** NOTIFICATION_PREFERENCES */
-export interface NotificationPreference {
-  prefId: number
-  userId: number
-  daysBefore: number
-  isEnabled: boolean
-  alertOnPriceHike: boolean
-  updatedAt: string
 }

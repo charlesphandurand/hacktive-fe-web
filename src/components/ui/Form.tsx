@@ -188,22 +188,6 @@ export function Segmented<V extends string>({
   )
 }
 
-export function Toggle({ checked, onChange, label, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      disabled={disabled}
-      onClick={() => onChange(!checked)}
-      className={cn('relative h-7 w-12 shrink-0 rounded-full transition disabled:opacity-50', checked ? 'bg-teal' : 'bg-track')}
-    >
-      <span className={cn('absolute top-1 size-5 rounded-full bg-white shadow transition-all', checked ? 'left-6' : 'left-1')} />
-    </button>
-  )
-}
-
 /** Search box that reports the trimmed value 300ms after the user stops typing. */
 export function SearchInput({ onSearch, placeholder, label = 'Cari', className }: { onSearch: (q: string) => void; placeholder?: string; label?: string; className?: string }) {
   const [q, setQ] = useState('')

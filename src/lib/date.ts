@@ -56,11 +56,6 @@ export function todayWIB(): string {
   return isoDateFmt.format(new Date())
 }
 
-/** Current month in WIB as YYYY-MM. */
-export function currentMonthWIB(): string {
-  return todayWIB().slice(0, 7)
-}
-
 /** Shift a YYYY-MM-DD calendar date by n days (pure calendar math, no TZ drift). */
 export function shiftDate(isoDate: string, days: number): string {
   const [y, m, d] = isoDate.split('-').map(Number)
