@@ -13,7 +13,8 @@ export interface MenuItem {
  * Kebab row menu (Figma "span.kebab"). Fixed-positioned so table overflow cannot clip it;
  * follows its button on scroll/resize. Escape or click outside closes it.
  */
-export function RowMenu({ label, items }: { label: string; items: MenuItem[] }) {
+/** `trigger` replaces the kebab icon with a labelled secondary pill (e.g. "Ekspor"). */
+export function RowMenu({ label, items, trigger, disabled }: { label: string; items: MenuItem[]; trigger?: ReactNode; disabled?: boolean }) {
   const [pos, setPos] = useState<{ top: number; right: number } | null>(null)
   const ref = useRef<HTMLDivElement>(null)
   const btnRef = useRef<HTMLButtonElement>(null)
@@ -53,9 +54,15 @@ export function RowMenu({ label, items }: { label: string; items: MenuItem[] }) 
         aria-expanded={open}
         ref={btnRef}
         onClick={toggle}
-        className={cn('flex h-8 w-[30px] items-center justify-center rounded-[9px] ring-1 ring-inset ring-divider hover:bg-divider', open && 'bg-divider')}
+        disabled={disabled}
+        className={cn(
+          trigger
+            ? 'inline-flex h-10 items-center gap-2 rounded-full bg-white px-[18px] text-sm font-bold whitespace-nowrap ring-[1.5px] ring-line ring-inset hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-50 [&>svg]:size-4'
+            : 'flex h-8 w-[30px] items-center justify-center rounded-[9px] ring-1 ring-inset ring-divider hover:bg-divider',
+          open && 'bg-divider',
+        )}
       >
-        <MoreHorizontal className="size-4" />
+        {trigger ?? <MoreHorizontal className="size-4" />}
       </button>
       {open && (
         <ul role="menu" style={pos} className="fixed z-40 w-max min-w-44 rounded-xl bg-white p-1.5 text-left shadow-pop ring-1 ring-line">

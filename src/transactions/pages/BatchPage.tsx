@@ -1,4 +1,4 @@
-import { ArrowRight, CalendarCheck, CheckCheck, Download, TrendingUp, Wallet } from 'lucide-react'
+import { ArrowRight, CalendarCheck, CheckCheck, Download, FileSpreadsheet, FileText, Sheet, TrendingUp, Wallet } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Bar, CartesianGrid, Cell, ComposedChart, Line, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis, type TooltipContentProps } from 'recharts'
@@ -8,14 +8,17 @@ import { Button } from '../../components/ui/Button'
 import { Card, CardHeader, KpiCard } from '../../components/ui/Card'
 import { cn } from '../../components/ui/cn'
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui/Feedback'
-import { Input, Segmented, Select } from '../../components/ui/Form'
+import { Segmented, Select } from '../../components/ui/Form'
+import { RowMenu } from '../../components/ui/Menu'
+import { RangeCalendar, type DateRange } from '../../components/ui/RangeCalendar'
 import { BillerAvatar } from '../../billers/components/BillerAvatar'
 import { useOverview } from '../../dashboard/dashboard.queries'
 import type { Overview, OverviewQuery } from '../../dashboard/dashboard.types'
 import { BILLER_CATEGORIES, CATEGORY_COLOR, CATEGORY_LABEL } from '../../lib/constants'
-import { downloadCsv, toCsv } from '../../lib/csv'
+import { exportCsv, exportPdf, exportXls, type Report } from '../../lib/report'
 import { formatDateWIB, formatLongDateWIB, formatTimeWIB, shiftDate, todayWIB } from '../../lib/date'
 import { formatIDR, formatIDRCompact, formatNumber, formatPercent, toDecimal } from '../../lib/money'
+import { useAuthStore } from '../../stores/useAuthStore'
 import type { BillerCategory } from '../../types/database.types'
 
 type Period = 'today' | '7d' | '30d' | 'range'
@@ -33,30 +36,53 @@ function periodLabel(q: { fromDate: string; toDate: string }) {
   return q.fromDate === q.toDate ? formatLongDateWIB(at(q.fromDate)) : `${formatDateWIB(at(q.fromDate))} – ${formatDateWIB(at(q.toDate))}`
 }
 
-function exportOverview(d: Overview) {
-  const rows = [
-    ['Batch & Recurring Analytics', `${d.fromDate} s.d. ${d.toDate}`, d.category ? CATEGORY_LABEL[d.category] : 'Semua kategori'],
-    [],
-    ['Ringkasan', 'Nilai'],
-    ['Total transaksi', d.kpi.total],
-    ['Sukses', d.kpi.success],
-    ['Gagal', d.kpi.failed],
-    ['Retry Queue', d.kpi.retry],
-    ['Pending', d.kpi.pending],
-    ['Success rate (%)', d.kpi.successRatePercent],
-    ['Volume terselesaikan (Rp)', d.kpi.settledVolume],
-    ['Fee-Based Income (Rp)', d.kpi.feeBasedIncome],
-    [],
-    ['Tanggal', 'Sukses', 'Gagal + retry'],
-    ...d.trend.map((t) => [t.date, t.success, t.failed]),
-    [],
-    ['Kategori', 'Transaksi'],
-    ...d.categories.map((c) => [CATEGORY_LABEL[c.category], c.total]),
-    [],
-    ['Top biller', 'Kategori', 'Terjadwal', 'Sukses', 'Gagal', 'Retry', 'Success rate (%)'],
-    ...d.topBillers.map((b) => [b.displayName, CATEGORY_LABEL[b.category], b.total, b.success, b.failed, b.retry, b.successRatePercent]),
-  ]
-  downloadCsv(`batch-analytics_${d.fromDate}_${d.toDate}${d.category ? `_${d.category.toLowerCase()}` : ''}.csv`, toCsv(rows))
+function overviewReport(d: Overview, printedBy: string): Report {
+  const period = { fromDate: d.fromDate, toDate: d.toDate }
+  return {
+    title: 'Batch & Recurring Analytics',
+    subtitle: `${periodLabel(period)} · ${d.category ? CATEGORY_LABEL[d.category] : 'Semua kategori'}`,
+    filename: `batch-analytics_${d.fromDate}_${d.toDate}${d.category ? `_${d.category.toLowerCase()}` : ''}`,
+    printedBy,
+    sections: [
+      {
+        title: 'Ringkasan',
+        columns: [{ label: 'Metrik' }, { label: 'Nilai' }],
+        rows: [
+          ['Total transaksi', formatNumber(d.kpi.total)],
+          ['Sukses', formatNumber(d.kpi.success)],
+          ['Gagal', formatNumber(d.kpi.failed)],
+          ['Retry Queue', formatNumber(d.kpi.retry)],
+          ['Pending', formatNumber(d.kpi.pending)],
+          ['Success rate', formatPercent(d.kpi.successRatePercent)],
+          ['Volume terselesaikan', formatIDR(d.kpi.settledVolume, 0)],
+          ['Fee-Based Income', formatIDR(d.kpi.feeBasedIncome, 0)],
+        ],
+      },
+      {
+        title: 'Tren harian',
+        columns: [{ label: 'Tanggal' }, { label: 'Sukses', kind: 'number' }, { label: 'Gagal + retry', kind: 'number' }],
+        rows: d.trend.map((t) => [formatDateWIB(at(t.date)), t.success, t.failed]),
+      },
+      {
+        title: 'Distribusi kategori',
+        columns: [{ label: 'Kategori' }, { label: 'Transaksi', kind: 'number' }],
+        rows: d.categories.map((c) => [CATEGORY_LABEL[c.category], c.total]),
+      },
+      {
+        title: 'Top 5 biller',
+        columns: [
+          { label: 'Biller' },
+          { label: 'Kategori' },
+          { label: 'Terjadwal', kind: 'number' },
+          { label: 'Sukses', kind: 'number' },
+          { label: 'Gagal', kind: 'number' },
+          { label: 'Retry', kind: 'number' },
+          { label: 'Success rate', kind: 'percent' },
+        ],
+        rows: d.topBillers.map((b) => [b.displayName, CATEGORY_LABEL[b.category], b.total, b.success, b.failed, b.retry, b.successRatePercent]),
+      },
+    ],
+  }
 }
 
 /** Donut tooltip: its own z-index keeps it above the center label. */
@@ -71,13 +97,18 @@ function CategoryTooltip({ active, payload }: TooltipContentProps<ValueType, Nam
   )
 }
 
-type Range = { fromDate: string; toDate: string }
+type Range = DateRange
 
 /** "Rentang" popover: edits a draft, applies only a valid range, never pushes the page down. */
 function RangePopover({ value, onApply, onClose }: { value: Range; onApply: (r: Range) => void; onClose: () => void }) {
   const [draft, setDraft] = useState(value)
   const ref = useRef<HTMLDivElement>(null)
-  const error = !draft.fromDate || !draft.toDate || draft.fromDate > draft.toDate ? 'Tanggal mulai harus sebelum tanggal akhir' : undefined
+  const error =
+    !draft.fromDate || !draft.toDate || draft.fromDate > draft.toDate
+      ? 'Tanggal mulai harus sebelum tanggal akhir'
+      : shiftDate(draft.fromDate, 365) < draft.toDate
+        ? 'Rentang maksimal 366 hari'
+        : undefined
 
   useEffect(() => {
     const onDown = (e: MouseEvent) => !ref.current?.parentElement?.contains(e.target as Node) && onClose()
@@ -91,17 +122,11 @@ function RangePopover({ value, onApply, onClose }: { value: Range; onApply: (r: 
   }, [onClose])
 
   return (
-    <div ref={ref} role="dialog" aria-label="Pilih rentang tanggal" className="absolute top-11 left-0 z-30 flex w-[min(360px,calc(100vw-2rem))] flex-col gap-3 rounded-2xl bg-white p-4 shadow-pop ring-1 ring-line md:right-0 md:left-auto">
-      <div className="grid gap-2 min-[400px]:grid-cols-2">
-        <label className="flex min-w-0 flex-col gap-1 text-xs font-bold">
-          Dari
-          <Input type="date" max={todayWIB()} value={draft.fromDate} onChange={(e) => setDraft((c) => ({ ...c, fromDate: e.target.value }))} aria-invalid={!!error} />
-        </label>
-        <label className="flex min-w-0 flex-col gap-1 text-xs font-bold">
-          Sampai
-          <Input type="date" max={todayWIB()} value={draft.toDate} onChange={(e) => setDraft((c) => ({ ...c, toDate: e.target.value }))} aria-invalid={!!error} />
-        </label>
-      </div>
+    <div ref={ref} role="dialog" aria-label="Pilih rentang tanggal" className="absolute top-11 left-0 z-30 flex w-[min(320px,calc(100vw-2rem))] flex-col gap-3 rounded-2xl bg-white p-4 shadow-pop ring-1 ring-line md:right-0 md:left-auto">
+      <RangeCalendar value={draft} onChange={setDraft} max={todayWIB()} />
+      <p className="rounded-xl bg-canvas px-3 py-2 text-xs font-semibold text-ink-2">
+        {draft.fromDate === draft.toDate ? 'Pilih tanggal akhir, atau terapkan untuk satu hari.' : periodLabel(draft)}
+      </p>
       {error && (
         <p role="alert" className="text-xs font-semibold text-brand-ink">
           {error}
@@ -124,6 +149,8 @@ export default function BatchPage() {
   const [custom, setCustom] = useState<Range>(() => rangeFor('7d'))
   const [rangeOpen, setRangeOpen] = useState(false)
   const [category, setCategory] = useState<BillerCategory | ''>('')
+  const admin = useAuthStore((s) => s.admin)
+  const printedBy = admin ? `${admin.fullName} (${admin.username})` : 'Admin'
 
   const dates = period === 'range' ? custom : rangeFor(period)
   const q: OverviewQuery = { ...dates, category: category || undefined }
@@ -181,9 +208,20 @@ export default function BatchPage() {
               placeholder="Semua kategori"
               options={BILLER_CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABEL[c] }))}
             />
-            <Button variant="secondary" icon={<Download className="size-4" />} disabled={!d} onClick={() => d && exportOverview(d)}>
-              Ekspor
-            </Button>
+            <RowMenu
+              label="Ekspor laporan"
+              disabled={!d}
+              trigger={
+                <>
+                  <Download /> Ekspor
+                </>
+              }
+              items={[
+                { label: 'Excel (.xls)', icon: <FileSpreadsheet />, onSelect: () => d && exportXls(overviewReport(d, printedBy)) },
+                { label: 'CSV', icon: <Sheet />, onSelect: () => d && exportCsv(overviewReport(d, printedBy)) },
+                { label: 'PDF / Cetak', icon: <FileText />, onSelect: () => d && exportPdf(overviewReport(d, printedBy)) },
+              ]}
+            />
           </>
         }
       />
@@ -194,7 +232,7 @@ export default function BatchPage() {
         </Card>
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
             {!d ? (
               Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-[108px] rounded-card" />)
             ) : (
