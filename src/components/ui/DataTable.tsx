@@ -1,9 +1,11 @@
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Search } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { pageWindow } from '../../lib/pagination'
+import { PAGE_SIZES, pageWindow } from '../../lib/pagination'
+import { useIsMobile } from '../../lib/useIsMobile'
 import type { PaginationMeta } from '../../types/api.types'
 import { cn } from './cn'
 import { EmptyState, ErrorState, Skeleton } from './Feedback'
+import { Select } from './Form'
 
 export interface Column<T> {
   key: string
@@ -27,6 +29,8 @@ export interface DataTableProps<T> {
   empty?: { title: string; message?: string; action?: ReactNode }
   meta?: PaginationMeta
   onPageChange?: (page: number) => void
+  /** Shows the "per halaman" selector; the caller resets to page 1. */
+  onLimitChange?: (limit: number) => void
   /** Unit in the pagination summary, e.g. "biller". */
   pageNoun?: string
   /** Debounced search box (300ms). */
@@ -52,7 +56,7 @@ function useDebounced<T>(value: T, ms = 300): T {
 const alignCls = { left: 'text-left', right: 'text-right', center: 'text-center' }
 
 export function DataTable<T>(props: DataTableProps<T>) {
-  const { columns, rows, rowKey, isLoading, error, onRetry, empty, meta, onPageChange, pageNoun, onSearch, searchPlaceholder, toolbar, rowClassName, mobileTitle, mobileActions } = props
+  const { columns, rows, rowKey, isLoading, error, onRetry, empty, meta, onPageChange, onLimitChange, pageNoun, onSearch, searchPlaceholder, toolbar, rowClassName, mobileTitle, mobileActions } = props
   const [q, setQ] = useState('')
   const debounced = useDebounced(q)
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(null)
@@ -149,13 +153,13 @@ export function DataTable<T>(props: DataTableProps<T>) {
                     {mobileActions && <div className="flex shrink-0 flex-wrap justify-end gap-2">{mobileActions(row)}</div>}
                   </div>
                 )}
-                <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs min-[360px]:grid-cols-3">
+                <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-xs">
                   {columns
                     .filter((c) => !c.mobileHidden)
                     .map((c) => (
                       <div key={c.key} className="min-w-0">
                         <dt className="font-bold tracking-wide text-subtle uppercase text-[10px]">{c.header}</dt>
-                        <dd className="truncate font-semibold text-ink">{c.cell(row)}</dd>
+                        <dd className="font-semibold break-words text-ink">{c.cell(row)}</dd>
                       </div>
                     ))}
                 </dl>
@@ -166,46 +170,71 @@ export function DataTable<T>(props: DataTableProps<T>) {
       )}
 
       {meta && onPageChange && meta.totalPages > 0 && !isLoading && !error && (
-        <Pagination meta={meta} onPageChange={onPageChange} noun={pageNoun} />
+        <Pagination meta={meta} onPageChange={onPageChange} onLimitChange={onLimitChange} noun={pageNoun} />
       )}
     </div>
   )
 }
 
-const pageBtn = 'flex size-8 items-center justify-center rounded-full text-xs font-bold ring-[1.5px] ring-inset ring-line transition hover:bg-divider disabled:pointer-events-none disabled:opacity-40'
+const pageBtn = 'flex h-8 shrink-0 items-center justify-center rounded-full text-xs font-bold ring-[1.5px] ring-inset ring-line transition hover:bg-divider disabled:pointer-events-none disabled:opacity-40'
 
-export function Pagination({ meta, onPageChange, noun = 'data' }: { meta: PaginationMeta; onPageChange: (p: number) => void; noun?: string }) {
+/**
+ * Pager with a fixed number of page slots (7 desktop, 5 phone) of fixed width,
+ * so the prev/next arrows stay put while paging.
+ */
+export function Pagination({
+  meta,
+  onPageChange,
+  onLimitChange,
+  noun = 'data',
+}: {
+  meta: PaginationMeta
+  onPageChange: (p: number) => void
+  onLimitChange?: (limit: number) => void
+  noun?: string
+}) {
+  const mobile = useIsMobile()
   const from = meta.total === 0 ? 0 : (meta.page - 1) * meta.limit + 1
   const to = Math.min(meta.page * meta.limit, meta.total)
   const totalPages = Math.max(meta.totalPages, 1)
   return (
-    <nav aria-label="Navigasi halaman" className="flex flex-wrap items-center justify-between gap-3 border-t border-divider px-4 py-3 text-xs font-semibold text-muted">
-      <span>
-        Menampilkan {from}–{to} dari {meta.total} {noun}
-      </span>
-      <div className="flex items-center gap-1.5">
-        <button type="button" aria-label="Halaman sebelumnya" disabled={meta.page <= 1} onClick={() => onPageChange(meta.page - 1)} className={pageBtn}>
+    <nav aria-label="Navigasi halaman" className="flex flex-col gap-3 border-t border-divider px-4 py-3 text-xs font-semibold text-muted md:flex-row md:items-center md:justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <span aria-live="polite">
+          {from}–{to} dari {meta.total} {noun}
+        </span>
+        {onLimitChange && (
+          <label className="flex items-center gap-2">
+            <Select aria-label="Jumlah baris per halaman" className="w-[76px]" value={String(meta.limit)} onChange={(v) => onLimitChange(Number(v))} options={PAGE_SIZES.map((n) => ({ value: String(n), label: String(n) }))} />
+            per halaman
+          </label>
+        )}
+      </div>
+      <div className="flex items-center justify-between gap-1.5 md:justify-end">
+        <button type="button" aria-label="Halaman sebelumnya" disabled={meta.page <= 1} onClick={() => onPageChange(meta.page - 1)} className={cn(pageBtn, 'w-8')}>
           <ChevronLeft className="size-4" />
         </button>
-        {pageWindow(meta.page, totalPages).map((p, i) =>
-          p === null ? (
-            <span key={`gap-${i}`} className="px-0.5 text-subtle" aria-hidden>
-              …
-            </span>
-          ) : (
-            <button
-              key={p}
-              type="button"
-              aria-label={`Halaman ${p}`}
-              aria-current={p === meta.page ? 'page' : undefined}
-              onClick={() => onPageChange(p)}
-              className={cn(pageBtn, 'min-w-8 px-2', p === meta.page ? 'bg-lime text-ink ring-lime hover:bg-lime' : 'text-ink-2')}
-            >
-              {p}
-            </button>
-          ),
-        )}
-        <button type="button" aria-label="Halaman berikutnya" disabled={meta.page >= totalPages} onClick={() => onPageChange(meta.page + 1)} className={pageBtn}>
+        <div className="flex items-center gap-1.5">
+          {pageWindow(meta.page, totalPages, mobile ? 5 : 7).map((p, i) =>
+            p === null ? (
+              <span key={`gap-${i}`} className="flex w-9 justify-center text-subtle" aria-hidden>
+                …
+              </span>
+            ) : (
+              <button
+                key={p}
+                type="button"
+                aria-label={`Halaman ${p}`}
+                aria-current={p === meta.page ? 'page' : undefined}
+                onClick={() => onPageChange(p)}
+                className={cn(pageBtn, 'w-9 tabular-nums', p === meta.page ? 'bg-lime text-ink ring-lime hover:bg-lime' : 'text-ink-2')}
+              >
+                {p}
+              </button>
+            ),
+          )}
+        </div>
+        <button type="button" aria-label="Halaman berikutnya" disabled={meta.page >= totalPages} onClick={() => onPageChange(meta.page + 1)} className={cn(pageBtn, 'w-8')}>
           <ChevronRight className="size-4" />
         </button>
       </div>

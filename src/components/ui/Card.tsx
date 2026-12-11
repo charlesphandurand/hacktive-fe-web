@@ -43,17 +43,17 @@ export function KpiCard({
   color?: keyof typeof tileColors
 }) {
   return (
-    <Card className="flex min-h-[108px] items-start gap-3 p-4">
+    <Card className="relative flex min-h-[108px] min-w-0 items-start gap-3 p-3.5 sm:p-4">
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <p className="text-xs font-semibold text-muted">{label}</p>
-        <p className="truncate text-[28px] leading-[34px] font-extrabold tracking-[-0.5px] text-ink">{value}</p>
+        <p className="pr-9 text-[11px] font-semibold text-muted sm:pr-0 sm:text-xs">{label}</p>
+        <p className="truncate text-[22px] leading-7 font-extrabold tracking-[-0.5px] text-ink sm:text-[28px] sm:leading-[34px]">{value}</p>
         {foot && (
-          <p className={cn('truncate text-xs font-semibold', footTone === 'success' ? 'text-success' : footTone === 'danger' ? 'text-brand-ink' : 'text-muted')}>
+          <p className={cn('line-clamp-2 text-[11px] font-semibold sm:truncate sm:text-xs', footTone === 'success' ? 'text-success' : footTone === 'danger' ? 'text-brand-ink' : 'text-muted')}>
             {foot}
           </p>
         )}
       </div>
-      <div className={cn('flex size-10 shrink-0 items-center justify-center rounded-tile [&>svg]:size-5', tileColors[color])}>{icon}</div>
+      <div className={cn('absolute top-3 right-3 flex size-8 shrink-0 items-center justify-center rounded-tile sm:static sm:size-10 [&>svg]:size-4 sm:[&>svg]:size-5', tileColors[color])}>{icon}</div>
     </Card>
   )
 }
