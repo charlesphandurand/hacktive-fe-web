@@ -4,7 +4,6 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { PageHeader } from '../../components/layout/AppShell'
 import { StatusBadge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
-import { Card } from '../../components/ui/Card'
 import { DataTable, type Column } from '../../components/ui/DataTable'
 import { toastSuccess } from '../../stores/useUiStore'
 import { SearchInput, Segmented, Select } from '../../components/ui/Form'
@@ -13,12 +12,12 @@ import { cn } from '../../components/ui/cn'
 import { CATEGORY_LABEL } from '../../lib/constants'
 import { formatDateTimeWIB, formatSinceWIB, formatTimeWIB, WIB_TZ } from '../../lib/date'
 import { formatIDR, formatNumber } from '../../lib/money'
+import { defaultPageSize } from '../../lib/pagination'
 import { BillerAvatar } from '../../billers/components/BillerAvatar'
 import type { FailureGroup, RetryQueueItem } from '../../types/feature.types'
 import { useProcessRetryQueue, useRetryOne, useRetryQueue, useRetryQueueSummary } from '../transactions.queries'
 
 type Tab = 'ALL' | FailureGroup
-const PAGE_SIZE = 10
 
 const GROUP: Record<FailureGroup, { label: string; dot: string; hint: (t: RetryQueueItem) => string }> = {
   TIMEOUT: { label: 'Timeout biller', dot: 'bg-brand', hint: (t) => `HTTP ${t.responseCode} · ${t.billerName ?? 'biller'}` },
@@ -156,10 +155,11 @@ export default function RetryQueuePage() {
   const [tab, setTab] = useState<Tab>('ALL')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
+  const [limit, setLimit] = useState(defaultPageSize)
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [inspect, setInspect] = useState<RetryQueueItem | null>(null)
   const [bulkRunning, setBulkRunning] = useState(false)
-  const query = useRetryQueue({ page, limit: PAGE_SIZE, status: 'RETRY_QUEUE', reason: tab === 'ALL' ? undefined : tab, billerId, search: search || undefined })
+  const query = useRetryQueue({ page, limit, status: 'RETRY_QUEUE', reason: tab === 'ALL' ? undefined : tab, billerId, search: search || undefined })
   const summary = useRetryQueueSummary()
   const retry = useRetryOne()
   const processQueue = useProcessRetryQueue()
@@ -219,7 +219,7 @@ export default function RetryQueuePage() {
       key: 'biller',
       header: 'Biller',
       cell: (t) => (
-        <span className="flex items-center gap-2 whitespace-nowrap">
+        <span className="flex items-center gap-2 md:whitespace-nowrap">
           {t.category && <BillerAvatar category={t.category} size={24} />}
           {t.billerName ?? t.billerCode ?? '—'}
         </span>
@@ -230,7 +230,7 @@ export default function RetryQueuePage() {
       key: 'reason',
       header: 'Alasan kegagalan',
       cell: (t) => (
-        <span className="block min-w-40">
+        <span className="block md:min-w-40">
           <span className="flex items-center gap-1.5 font-bold">
             <span className={cn('size-1.5 shrink-0 rounded-full', GROUP[t.failureGroup].dot)} /> {GROUP[t.failureGroup].label}
           </span>
@@ -274,7 +274,7 @@ export default function RetryQueuePage() {
             />
             <Select
               aria-label="Filter biller"
-              className="w-48"
+              className="w-full sm:w-48"
               value={billerId ? String(billerId) : ''}
               onChange={(v) => {
                 setParams(v ? { billerId: v } : {})
@@ -296,15 +296,15 @@ export default function RetryQueuePage() {
       />
 
       {s?.topTimeout && (
-        <Card className="flex flex-col gap-2 bg-danger-soft/60 p-4 text-sm ring-1 ring-brand-soft sm:flex-row sm:items-center">
+        <div role="alert" className="flex flex-col gap-2 rounded-2xl bg-[#fef1ea] px-4 py-3.5 text-[13px] font-semibold ring-1 ring-brand-soft ring-inset sm:flex-row sm:items-center sm:gap-3">
           <AlertTriangle className="size-5 shrink-0 text-brand-ink" />
-          <p className="flex-1">
-            <b>{formatNumber(s.topTimeout.count)} transaksi</b> tertahan karena timeout biller {s.topTimeout.billerName} sejak {formatSinceWIB(s.topTimeout.since)} WIB. Idempotency key dipertahankan, jadi retry tidak menyebabkan debet ganda.
+          <p className="flex-1 leading-[19.5px]">
+            <b className="font-black">{formatNumber(s.topTimeout.count)} transaksi</b> tertahan karena timeout biller {s.topTimeout.billerName} sejak {formatSinceWIB(s.topTimeout.since)} WIB. Idempotency key dipertahankan, jadi retry tidak menyebabkan debet ganda.
           </p>
           <Link to={`/admin/incidents?billerId=${s.topTimeout.billerId}`} className="flex shrink-0 items-center gap-1 text-[13px] font-bold text-brand-ink">
             Lihat insiden <ArrowRight className="size-4" />
           </Link>
-        </Card>
+        </div>
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -338,6 +338,10 @@ export default function RetryQueuePage() {
         onPageChange={(p) => {
           setPage(p)
           setSelected(new Set())
+        }}
+        onLimitChange={(n) => {
+          setLimit(n)
+          resetPaging()
         }}
         pageNoun="transaksi"
         rowClassName={(t) => (selected.has(t.transactionId) ? 'bg-teal-soft' : undefined)}
