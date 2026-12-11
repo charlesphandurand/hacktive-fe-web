@@ -8,7 +8,8 @@ Instruksi wajib untuk AI dan kontributor sebelum mengubah kode. Cara menjalankan
 - Web ini **khusus admin** (`ADMIN_OPS`, `ADMIN_BIZ`, `SUPER_ADMIN`). Fitur nasabah ada di wondr Mobile.
 - Menu hanya 4: **Batch Analytics** (`/admin/batch`), **Biller & Jadwal** (`/admin/billers`),
   **Retry Queue** (`/admin/retry-queue`), **Insiden Biller** (`/admin/incidents`).
-  Jangan menambah menu lain tanpa permintaan.
+  Jangan menambah menu lain tanpa permintaan. Halaman **Profil & Pengguna** (`/admin/profile`) dibuka dari
+  blok user (header/sidebar), bukan menu.
 - Biometrik hanya di mobile. Jangan memanggil `/auth/biometrics/*` atau `POST /subscriptions`.
 
 ## Sumber kebenaran
@@ -45,11 +46,11 @@ src/
 ## Aturan wajib
 
 - **Uang**: string 2 desimal dari API. Pakai `src/lib/money.ts`. Dilarang `parseFloat` atau `+ - * /`
-  pada nilai uang. `moneyToChartNumber` hanya untuk Recharts.
+  pada nilai uang. Recharts: `toDecimal(v).toNumber()` hanya untuk grafik.
 - **Tanggal**: tampil dalam WIB lewat `src/lib/date.ts`.
 - **RBAC**: `PERMISSIONS` di `src/lib/constants.ts` harus sama dengan `requireAdminRole(...)` di BE.
   `SUPER_ADMIN` selalu lolos. Permission saat ini: `dashboard:view`, `billers:view`, `billers:write`,
-  `billers:status`, `transactions:ops`, `scheduler:view`.
+  `billers:status`, `transactions:ops`, `scheduler:view`, `users:manage` (SUPER_ADMIN saja).
 - **Error**: teks untuk user dibuat oleh `describeError()` (`src/lib/errors.ts`): judul singkat +
   satu kalimat langkah berikutnya. Pesan mentah BE tidak ditampilkan. Kode BE baru → tambah di map `COPY`.
 - **4 state per widget**: loading (`Skeleton`), empty (`EmptyState`), error (`ErrorState`), success.
@@ -63,8 +64,9 @@ src/
 | Pencarian | `SearchInput` (debounce 300 ms) |
 | Tab / periode | `Segmented` |
 | Menu aksi baris | `RowMenu` dari `components/ui/Menu` |
-| Tabel + pagination bernomor | `DataTable` (`meta` dari BE, `pageNoun`), logika di `lib/pagination.ts` |
-| Ekspor | `toCsv` + `downloadCsv` dari `lib/csv.ts` (ada pengaman formula injection) |
+| Tabel + pagination bernomor | `DataTable` (`meta`, `pageNoun`, `onLimitChange`). Slot halaman tetap (7 desktop / 5 HP) agar panah tidak bergeser; ukuran awal `defaultPageSize()` = 5 di HP, 10 di desktop |
+| Ekspor | `exportCsv` / `exportXls` / `exportPdf` dari `lib/report.ts` (header logo wondr, footer pencetak + waktu WIB; CSV via `toCsv` dengan pengaman formula injection) |
+| Kalender rentang | `RangeCalendar` dari `components/ui/RangeCalendar` (bukan `<input type="date">`) |
 | Badge kesehatan / settlement / latensi | `dashboard/components/HealthBits.tsx` |
 
 ## Data real-time
@@ -80,8 +82,11 @@ overview 15 dtk, biller-health 10 dtk, retry queue + billers 30 dtk, scheduler 3
 - `GET /admin/dashboard/billers/:id/incident` — seri latensi, dampak antrean, log kejadian.
 - `GET /admin/transactions/retry-queue/summary` + filter `reason`, `billerId`, `search`.
 - `PATCH /admin/billers/:id/status` menerima `{status, reason?, note?, reactivateAt?}`.
-- `DELETE /admin/billers/:id` = hapus permanen; ditolak `409 BILLER_IN_USE` jika biller punya mandat (pakai Nonaktifkan).
+- `DELETE /admin/billers/:id` = soft delete (status `INACTIVE`), baris + riwayat tetap ada.
 - Bell navbar memakai `GET /admin/notifications`, `PATCH /admin/notifications/:id/read`, `PATCH /admin/notifications/read-all` (`src/notifications/`).
+- `/admin/users` (modul `src/admin-users/`, kolom = `ADMIN_USERS`): `GET`/`POST` dan `PATCH /:adminId` (fullName, role, status) khusus SUPER_ADMIN;
+  `PATCH /me` (fullName, email) dan `PATCH /me/password` untuk semua admin. Suspend mencabut refresh token admin itu.
+  Admin tidak bisa mengubah peran/status dirinya (`CANNOT_CHANGE_OWN_ACCESS`).
 - Cron tiap menit (`SCHEDULER_ENABLED=true`) mengaktifkan kembali biller MAINTENANCE yang
   `REACTIVATE_AT`-nya sudah lewat. Kolom baru dari migrasi `1733400000000-BillerMaintenanceSchedule`.
 
