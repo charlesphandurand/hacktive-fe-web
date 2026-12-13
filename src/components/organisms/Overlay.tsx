@@ -1,6 +1,6 @@
 import { X } from 'lucide-react'
 import { useEffect, type ReactNode } from 'react'
-import { cn } from './cn'
+import { cn } from '../atoms/cn'
 
 function useEscape(open: boolean, onClose: () => void) {
   useEffect(() => {

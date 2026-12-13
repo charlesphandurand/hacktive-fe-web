@@ -1,9 +1,9 @@
 import { ArrowRight, Building2, CalendarClock, Clock, Eye, EyeOff, Info, Lock, RefreshCw, ShieldCheck, User } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
-import { Button } from '../../components/ui/Button'
-import { Logo } from '../../components/layout/Logo'
-import { homePath } from '../../components/layout/nav'
+import { Button } from '../../components/atoms/Button'
+import { Logo } from '../../components/atoms/Logo'
+import { homePath } from '../../components/templates/nav'
 import { describeError, zodFieldErrors } from '../../lib/errors'
 import { useAuthStore } from '../../stores/useAuthStore'
 import { useAdminLogin } from '../auth.queries'
@@ -88,6 +88,7 @@ export default function LoginPage() {
             <span className="relative">
               <User className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-subtle" />
               <input
+                name="username"
                 autoComplete="username"
                 type="text"
                 value={identity}
@@ -105,6 +106,7 @@ export default function LoginPage() {
             <span className="relative">
               <Lock className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-subtle" />
               <input
+                name="password"
                 autoComplete="current-password"
                 type={showPw ? 'text' : 'password'}
                 value={password}

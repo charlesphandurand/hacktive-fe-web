@@ -2,8 +2,8 @@ import { AlertTriangle, CheckCircle2, Inbox, Info, RotateCw, X, XCircle } from '
 import type { ReactNode } from 'react'
 import { describeError } from '../../lib/errors'
 import { useUiStore } from '../../stores/useUiStore'
-import { Button } from './Button'
-import { cn } from './cn'
+import { Button } from '../atoms/Button'
+import { cn } from '../atoms/cn'
 
 export function Skeleton({ className }: { className?: string }) {
   return <div className={cn('animate-pulse rounded-xl bg-track', className)} aria-hidden />

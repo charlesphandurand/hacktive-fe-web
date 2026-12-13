@@ -1,5 +1,5 @@
-import { Badge, type Tone } from '../../components/ui/Badge'
-import { cn } from '../../components/ui/cn'
+import { Badge, type Tone } from '../../components/atoms/Badge'
+import { cn } from '../../components/atoms/cn'
 import { formatNumber } from '../../lib/money'
 import type { BillerHealthLevel, Settlement } from '../dashboard.types'
 

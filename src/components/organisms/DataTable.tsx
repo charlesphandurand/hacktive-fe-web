@@ -3,13 +3,14 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { PAGE_SIZES, pageWindow } from '../../lib/pagination'
 import { useIsMobile } from '../../lib/useIsMobile'
 import type { PaginationMeta } from '../../types/api.types'
-import { cn } from './cn'
-import { EmptyState, ErrorState, Skeleton } from './Feedback'
-import { Select } from './Form'
+import { cn } from '../atoms/cn'
+import { EmptyState, ErrorState, Skeleton } from '../molecules/Feedback'
+import { Select } from '../molecules/Form'
 
 export interface Column<T> {
   key: string
-  header: string
+  /** Text, or a control such as a select-all checkbox. */
+  header: ReactNode
   cell: (row: T) => ReactNode
   align?: 'left' | 'right' | 'center'
   /** Enables client-side sort on the loaded page. */
@@ -78,8 +79,11 @@ export function DataTable<T>(props: DataTableProps<T>) {
   const toggleSort = (key: string) => setSort((s) => (s?.key === key ? (s.dir === 1 ? { key, dir: -1 } : null) : { key, dir: 1 }))
 
   const hasToolbar = onSearch || toolbar
+  const showPager = meta && onPageChange && meta.totalPages > 0 && !isLoading && !error
   return (
-    <div className="overflow-hidden rounded-card bg-surface shadow-card">
+    // Only the body is clipped: the pager's "per halaman" listbox must escape the card.
+    <div className="rounded-card bg-surface shadow-card">
+      <div className={cn('overflow-hidden', showPager ? 'rounded-t-card' : 'rounded-card')}>
       {hasToolbar && (
         <div className="flex flex-col gap-3 border-b border-divider p-4 sm:flex-row sm:items-center">
           {onSearch && (
@@ -87,6 +91,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
               <span className="sr-only">Cari</span>
               <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-subtle" />
               <input
+                name="q"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 placeholder={searchPlaceholder ?? 'Cari…'}
@@ -168,8 +173,9 @@ export function DataTable<T>(props: DataTableProps<T>) {
           </ul>
         </>
       )}
+      </div>
 
-      {meta && onPageChange && meta.totalPages > 0 && !isLoading && !error && (
+      {showPager && (
         <Pagination meta={meta} onPageChange={onPageChange} onLimitChange={onLimitChange} noun={pageNoun} />
       )}
     </div>
@@ -205,7 +211,7 @@ export function Pagination({
         </span>
         {onLimitChange && (
           <label className="flex items-center gap-2">
-            <Select aria-label="Jumlah baris per halaman" className="w-[76px]" value={String(meta.limit)} onChange={(v) => onLimitChange(Number(v))} options={PAGE_SIZES.map((n) => ({ value: String(n), label: String(n) }))} />
+            <Select aria-label="Jumlah baris per halaman" dropUp className="w-[76px]" value={String(meta.limit)} onChange={(v) => onLimitChange(Number(v))} options={PAGE_SIZES.map((n) => ({ value: String(n), label: String(n) }))} />
             per halaman
           </label>
         )}

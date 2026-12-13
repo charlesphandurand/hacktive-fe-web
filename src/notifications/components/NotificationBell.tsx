@@ -1,9 +1,9 @@
 import { Bell, CheckCheck } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { formatSinceWIB } from '../../lib/date'
-import { useAdminInbox, useMarkAllRead, useMarkRead } from '../../notifications/notifications.queries'
-import { Skeleton } from '../ui/Feedback'
-import { cn } from '../ui/cn'
+import { useAdminInbox, useMarkAllRead, useMarkRead } from '../notifications.queries'
+import { Skeleton } from '../../components/molecules/Feedback'
+import { cn } from '../../components/atoms/cn'
 
 /** Navbar bell with a dropdown of the newest admin notifications. */
 export function NotificationBell() {

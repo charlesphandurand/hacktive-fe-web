@@ -1,7 +1,7 @@
 import { Check, ChevronDown, Search } from 'lucide-react'
 import type { InputHTMLAttributes, KeyboardEvent, ReactNode, TextareaHTMLAttributes } from 'react'
 import { useEffect, useId, useRef, useState } from 'react'
-import { cn } from './cn'
+import { cn } from '../atoms/cn'
 
 // No width/radius here: cn() does not dedupe Tailwind classes, so callers' overrides must not conflict.
 const control =
@@ -64,6 +64,8 @@ interface SelectProps<V extends string> {
   invalid?: boolean
   /** md = toolbar filter (40px), lg = form field (44px). */
   size?: 'md' | 'lg'
+  /** Open the list above the trigger (e.g. pager at the bottom of a card). */
+  dropUp?: boolean
   /** Wrapper width; defaults to full width. */
   className?: string
 }
@@ -72,7 +74,7 @@ interface SelectProps<V extends string> {
  * Custom listbox dropdown (Figma "div.select"): native <select> menus cannot be styled.
  * Keyboard: Arrow keys move, Enter/Space choose, Escape/Tab close. Click outside closes.
  */
-export function Select<V extends string>({ value, onChange, options, placeholder, id, invalid, size = 'md', className, ...aria }: SelectProps<V>) {
+export function Select<V extends string>({ value, onChange, options, placeholder, id, invalid, size = 'md', dropUp, className, ...aria }: SelectProps<V>) {
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
   const rootRef = useRef<HTMLDivElement>(null)
@@ -133,7 +135,7 @@ export function Select<V extends string>({ value, onChange, options, placeholder
         <ChevronDown className={cn('size-4 shrink-0 text-ink-2 transition-transform', open && 'rotate-180')} aria-hidden />
       </button>
       {open && (
-        <ul id={listId} role="listbox" className="absolute top-full left-0 z-40 mt-1.5 max-h-72 w-max min-w-full max-w-xs overflow-y-auto rounded-xl bg-white p-1.5 shadow-pop ring-1 ring-line">
+        <ul id={listId} role="listbox" className={cn('absolute left-0 z-40 max-h-72 w-max min-w-full max-w-xs overflow-y-auto rounded-xl bg-white p-1.5 shadow-pop ring-1 ring-line', dropUp ? 'bottom-full mb-1.5' : 'top-full mt-1.5')}>
           {all.map((o, i) => (
             <li
               key={o.value || '__empty'}
@@ -177,7 +179,7 @@ export function Segmented<V extends string>({
           aria-checked={o.value === value}
           onClick={() => onChange(o.value)}
           className={cn(
-            'h-8 shrink-0 rounded-full px-4 text-[13px] whitespace-nowrap',
+            'h-8 shrink-0 grow rounded-full px-4 text-[13px] whitespace-nowrap',
             o.value === value ? 'bg-lime font-bold text-ink' : 'font-semibold text-ink-2 hover:bg-divider',
           )}
         >
@@ -189,8 +191,8 @@ export function Segmented<V extends string>({
 }
 
 /** Search box that reports the trimmed value 300ms after the user stops typing. */
-export function SearchInput({ onSearch, placeholder, label = 'Cari', className }: { onSearch: (q: string) => void; placeholder?: string; label?: string; className?: string }) {
-  const [q, setQ] = useState('')
+export function SearchInput({ onSearch, placeholder, label = 'Cari', className, defaultValue = '' }: { onSearch: (q: string) => void; placeholder?: string; label?: string; className?: string; defaultValue?: string }) {
+  const [q, setQ] = useState(defaultValue)
   const first = useRef(true)
   useEffect(() => {
     if (first.current) {
@@ -206,7 +208,7 @@ export function SearchInput({ onSearch, placeholder, label = 'Cari', className }
     <label className={cn('relative block', className ?? 'w-full sm:w-56')}>
       <span className="sr-only">{label}</span>
       <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-subtle" aria-hidden />
-      <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} className={cn(control, 'h-10 w-full rounded-xl pl-10 text-[13px]')} />
+      <input type="search" name="q" value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} className={cn(control, 'h-10 w-full rounded-xl pl-10 text-[13px]')} />
     </label>
   )
 }

@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import { formatMonthLabel, shiftDate, shiftMonth } from '../../lib/date'
-import { cn } from './cn'
+import { cn } from '../atoms/cn'
 
 export type DateRange = { fromDate: string; toDate: string }
 

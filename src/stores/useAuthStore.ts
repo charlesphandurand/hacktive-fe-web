@@ -30,7 +30,11 @@ export const useAuthStore = create<AuthState>()(
       setSession: ({ accessToken, refreshToken, admin }) => set({ accessToken, refreshToken, admin }),
       setTokens: ({ accessToken, refreshToken }) => set({ accessToken, refreshToken }),
       setAdmin: (admin) => set({ admin }),
-      clear: () => set(empty),
+      clear: () => {
+        // Drafts belong to the signed-in admin; drop them so the next admin starts clean.
+        Object.keys(sessionStorage).forEach((k) => k.startsWith('draft:') && sessionStorage.removeItem(k))
+        set(empty)
+      },
     }),
     // v2: admin-only session shape (old customer sessions are dropped)
     { name: 'subsync-admin-auth', storage: createJSONStorage(() => localStorage) },

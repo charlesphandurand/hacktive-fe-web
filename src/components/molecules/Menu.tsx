@@ -1,6 +1,6 @@
 import { MoreHorizontal } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { cn } from './cn'
+import { cn } from '../atoms/cn'
 
 export interface MenuItem {
   label: string

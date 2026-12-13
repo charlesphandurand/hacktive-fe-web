@@ -1,4 +1,4 @@
-import { ChevronRight, Clock, LogOut, Menu, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react'
+import { ChevronDown, ChevronRight, Clock, LogOut, Menu, PanelLeftClose, PanelLeftOpen, UserRound, X } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useLogout, useMe } from '../../auth/auth.queries'
@@ -8,9 +8,12 @@ import { useAuthStore } from '../../stores/useAuthStore'
 import { useUiStore } from '../../stores/useUiStore'
 import { useBillerHealth } from '../../dashboard/dashboard.queries'
 import { useRetryQueueSummary } from '../../transactions/transactions.queries'
-import { cn } from '../ui/cn'
-import { Logo } from './Logo'
-import { NotificationBell } from './NotificationBell'
+import { cn } from '../atoms/cn'
+import { Logo } from '../atoms/Logo'
+import { Button } from '../atoms/Button'
+import { RowMenu } from '../molecules/Menu'
+import { Modal } from '../organisms/Overlay'
+import { NotificationBell } from '../../notifications/components/NotificationBell'
 import { navFor, type NavItem } from './nav'
 
 function initials(name?: string) {
@@ -116,6 +119,10 @@ export function AppShell() {
   const current = location.pathname.startsWith('/admin/profile')
     ? { group: 'Akun', label: 'Profil & Pengguna' }
     : navFor(role).find((i) => location.pathname.startsWith(i.to))
+  // Sub-page crumb (form pages live under a menu path but are not menus themselves)
+  const sub = location.pathname.endsWith('/billers/new') ? 'Tambah Biller' : location.pathname.endsWith('/edit') ? 'Ubah Biller' : null
+
+  const [confirmLogout, setConfirmLogout] = useState(false)
 
   useEffect(() => setMobileNavOpen(false), [location.pathname, setMobileNavOpen])
 
@@ -157,7 +164,15 @@ export function AppShell() {
             <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2 text-[13px]">
               <span className="hidden font-semibold text-muted sm:inline">{current?.group ?? 'SubSync'}</span>
               <ChevronRight className="hidden size-4 text-subtle sm:block" />
-              <span className="truncate font-bold">{current?.label ?? ''}</span>
+              {sub && current && 'to' in current ? (
+                <>
+                  <Link to={current.to} className="hidden truncate font-semibold text-muted hover:text-ink sm:inline">{current.label}</Link>
+                  <ChevronRight className="hidden size-4 text-subtle sm:block" />
+                  <span className="truncate font-bold">{sub}</span>
+                </>
+              ) : (
+                <span className="truncate font-bold">{current?.label ?? ''}</span>
+              )}
             </nav>
           </div>
           <div className="flex items-center gap-2 sm:gap-4">
@@ -168,29 +183,49 @@ export function AppShell() {
               SIMULATION
             </span>
             <NotificationBell />
-            <div className="flex items-center gap-2 border-l border-line pl-2 sm:pl-4">
-              <Link to="/admin/profile" aria-label="Profil saya" title="Profil & pengguna" className="flex items-center gap-2 rounded-full hover:opacity-80">
-                <span className="flex size-9 items-center justify-center rounded-full bg-teal text-xs font-extrabold">{initials(name)}</span>
-                <span className="hidden flex-col sm:flex">
-                  <span className="text-[13px] leading-4 font-bold">{name}</span>
-                  <span className="text-[11px] font-semibold text-muted">{handle}</span>
-                </span>
-              </Link>
-              <button
-                type="button"
-                aria-label="Keluar"
-                title="Keluar"
-                onClick={() => logout.mutate(undefined, { onSettled: () => navigate('/login', { replace: true }) })}
-                className="flex size-9 items-center justify-center rounded-full text-muted hover:bg-divider hover:text-ink"
-              >
-                <LogOut className="size-4" />
-              </button>
+            <div className="border-l border-line pl-2 sm:pl-4">
+              <RowMenu
+                label="Menu akun"
+                trigger={
+                  <>
+                    <span className="-mx-3.5 flex size-8 items-center sm:mr-0 justify-center rounded-full bg-teal text-xs font-extrabold">{initials(name)}</span>
+                    <span className="hidden flex-col text-left sm:flex">
+                      <span className="text-[13px] leading-4 font-bold">{name}</span>
+                      <span className="text-[11px] leading-3 font-semibold text-muted">{handle}</span>
+                    </span>
+                    <ChevronDown className="hidden text-muted sm:block" />
+                  </>
+                }
+                items={[
+                  { label: 'Profil saya', icon: <UserRound />, onSelect: () => navigate('/admin/profile') },
+                  { label: 'Keluar', icon: <LogOut />, danger: true, onSelect: () => setConfirmLogout(true) },
+                ]}
+              />
             </div>
           </div>
         </header>
         <main className="mx-auto flex w-full max-w-[1400px] flex-col gap-4 px-4 py-6 sm:px-8">
           <Outlet />
         </main>
+        <Modal
+          open={confirmLogout}
+          onClose={() => setConfirmLogout(false)}
+          icon={<LogOut />}
+          title="Keluar?"
+          subtitle={handle}
+          footer={
+            <>
+              <Button variant="secondary" onClick={() => setConfirmLogout(false)}>
+                Batal
+              </Button>
+              <Button variant="danger" icon={<LogOut className="size-4" />} loading={logout.isPending} onClick={() => logout.mutate(undefined, { onSettled: () => navigate('/login', { replace: true }) })}>
+                Keluar
+              </Button>
+            </>
+          }
+        >
+          <p className="text-sm text-ink-2">Filter dan form yang belum disimpan akan hilang.</p>
+        </Modal>
       </div>
     </div>
   )
@@ -199,11 +234,12 @@ export function AppShell() {
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: ReactNode; actions?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-3">
-      <div className="min-w-0 max-w-full">
+      {/* basis-72 + grow: a long subtitle wraps instead of pushing the controls to a new row */}
+      <div className="min-w-0 max-w-full flex-1 basis-72">
         <h1 className="text-2xl leading-[30px] font-extrabold text-ink">{title}</h1>
         {subtitle && <p className="text-[13px] font-medium text-muted">{subtitle}</p>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2 md:ml-auto md:justify-end md:gap-3">{actions}</div>}
+      {actions && <div className="flex w-full flex-wrap items-center gap-2 md:ml-auto md:w-auto md:justify-end md:gap-3">{actions}</div>}
     </div>
   )
 }
