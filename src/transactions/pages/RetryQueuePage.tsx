@@ -1,18 +1,18 @@
-import { AlertTriangle, ArrowRight, CheckCircle2, Circle, Search, RotateCw } from 'lucide-react'
+import { AlertTriangle, ArrowRight, Search, RotateCw } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { PageHeader } from '../../components/layout/AppShell'
-import { StatusBadge } from '../../components/ui/Badge'
-import { Button } from '../../components/ui/Button'
-import { DataTable, type Column } from '../../components/ui/DataTable'
+import { PageHeader } from '../../components/templates/AppShell'
+import { Button } from '../../components/atoms/Button'
+import { DataTable, type Column } from '../../components/organisms/DataTable'
+import { useAuthStore } from '../../stores/useAuthStore'
 import { toastSuccess } from '../../stores/useUiStore'
-import { SearchInput, Segmented, Select } from '../../components/ui/Form'
-import { Drawer } from '../../components/ui/Overlay'
-import { cn } from '../../components/ui/cn'
-import { CATEGORY_LABEL } from '../../lib/constants'
+import { SearchInput, Segmented, Select } from '../../components/molecules/Form'
+import { Drawer } from '../../components/organisms/Overlay'
+import { cn } from '../../components/atoms/cn'
 import { formatDateTimeWIB, formatSinceWIB, formatTimeWIB, WIB_TZ } from '../../lib/date'
 import { formatIDR, formatNumber } from '../../lib/money'
 import { defaultPageSize } from '../../lib/pagination'
+import { useDraft } from '../../lib/useDraft'
 import { BillerAvatar } from '../../billers/components/BillerAvatar'
 import type { FailureGroup, RetryQueueItem } from '../../types/feature.types'
 import { useProcessRetryQueue, useRetryOne, useRetryQueue, useRetryQueueSummary } from '../transactions.queries'
@@ -44,22 +44,43 @@ function txCode(t: RetryQueueItem) {
   return `TX-${ymd.format(new Date(t.executedAt)).replaceAll('-', '')}-${String(t.transactionId).padStart(6, '0')}`
 }
 
+const CAUSE: Record<FailureGroup, string> = {
+  TIMEOUT: 'Biller tidak merespons',
+  BALANCE: 'Saldo nasabah tidak cukup',
+  REFERENCE: 'Nomor pelanggan ditolak biller',
+  OTHER: 'Kegagalan lain',
+}
+
+/** "5c2e…91ab": enough to match against logs; full key on hover. */
+const shortKey = (k: string) => (k.length > 12 ? `${k.slice(0, 4)}…${k.slice(-4)}` : k)
+
+/** Figma w05 inspect drawer (133:2408), filled only with fields TRANSACTION_LOGS actually stores. */
 function InspectDrawer({ tx, onClose }: { tx: RetryQueueItem | null; onClose: () => void }) {
-  const [action, setAction] = useState<'retry' | 'auto'>('retry')
+  const [action, setAction] = useState<'retry' | 'auto'>(() => (tx && canRetry(tx) ? 'retry' : 'auto'))
   const [ack, setAck] = useState(false)
+  const [openedAt] = useState(() => new Date().toISOString())
+  const admin = useAuthStore((s) => s.admin)
   const retry = useRetryOne()
   if (!tx) return null
   const retryable = canRetry(tx)
+  const group = GROUP[tx.failureGroup]
 
   const confirm = () => {
     if (action === 'auto') return onClose()
     retry.mutate(tx.transactionId, {
       onSuccess: (r) => {
-        toastSuccess(r.status === 'SUCCESS' ? 'Retry berhasil' : 'Retry dieksekusi', `TX #${r.transactionId} → ${r.status}`)
+        toastSuccess(r.status === 'SUCCESS' ? 'Retry berhasil' : 'Retry dieksekusi', `${txCode(tx)} → ${r.status}`)
         onClose()
       },
     })
   }
+
+  const log: { at: string; dot: string; title: string; note: string }[] = [
+    { at: tx.executedAt, dot: 'bg-[#3e63dd]', title: 'Mandat dipilih batch', note: `mandat #${tx.mandateId}` },
+    { at: tx.executedAt, dot: 'bg-danger', title: tx.status === 'FAILED' ? 'Debet gagal' : 'Masuk Retry Queue', note: `${tx.responseCode ? `HTTP ${tx.responseCode} · ` : ''}${group.label}` },
+    ...(tx.retryCount > 0 ? [{ at: '', dot: 'bg-brand', title: `Retry ${tx.retryCount}x dijalankan`, note: `sisa ${tx.remainingRetries} dari ${tx.maxRetries}` }] : []),
+    { at: openedAt, dot: 'bg-teal', title: `${admin?.fullName ?? 'Admin'} membuka kasus`, note: admin?.role ?? 'ADMIN' },
+  ]
 
   return (
     <Drawer
@@ -67,79 +88,121 @@ function InspectDrawer({ tx, onClose }: { tx: RetryQueueItem | null; onClose: ()
       onClose={onClose}
       icon={<BillerAvatar category={tx.category ?? 'STREAMING'} />}
       title="Detail Pengecualian"
-      subtitle={<span className="font-mono">{txCode(tx)} · {tx.billerName ?? tx.billerCode}</span>}
+      subtitle={
+        <span className="font-mono">
+          {txCode(tx)} · {tx.billerName ?? tx.billerCode}
+        </span>
+      }
       footer={
         <>
-          <label className="mr-auto flex max-w-xs items-start gap-2 text-xs font-semibold text-ink-2">
-            <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} className="mt-0.5 size-4 accent-ink" />
-            Saya memahami tindakan ini dicatat di audit log.
+          <label className="mr-auto flex min-w-0 flex-1 basis-56 items-start gap-2 text-[11.5px] leading-[15px] font-semibold text-ink-2">
+            <input type="checkbox" name="ack" checked={ack} onChange={(e) => setAck(e.target.checked)} className="mt-px size-[18px] shrink-0 accent-ink" />
+            <span>
+              Saya memahami tindakan ini dicatat di audit log atas nama <b>{admin?.username ?? 'admin'}</b>
+            </span>
           </label>
           <Button variant="secondary" onClick={onClose}>
             Batal
           </Button>
-          <Button icon={<RotateCw className="size-4" />} loading={retry.isPending} disabled={!ack || (action === 'retry' && !retryable)} onClick={confirm}>
+          <Button icon={<RotateCw className="size-4" />} loading={retry.isPending} disabled={!ack} onClick={confirm}>
             {action === 'retry' ? 'Konfirmasi & Retry' : 'Konfirmasi'}
           </Button>
         </>
       }
     >
-      <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-[13px]">
         <div className="flex flex-wrap gap-2">
-          <StatusBadge status={tx.status} />
-          <span className="rounded-full bg-danger-soft px-2.5 py-0.5 text-xs font-bold text-danger">{GROUP[tx.failureGroup].label}</span>
-          {tx.responseCode && <span className="rounded-full bg-brand-soft px-2.5 py-0.5 text-xs font-bold text-brand-ink">HTTP {tx.responseCode}</span>}
+          <span className="inline-flex h-6 items-center gap-1.5 rounded-full bg-danger-soft px-2.5 text-xs font-bold text-danger">
+            <span className="size-[7px] rounded-full bg-danger" /> {tx.status} · {group.label}
+          </span>
+          {(tx.responseCode || tx.remainingRetries === 0) && (
+            <span className="inline-flex h-6 items-center gap-1.5 rounded-full bg-brand-soft px-2.5 text-xs font-bold text-brand-ink">
+              <AlertTriangle className="size-3.5" /> {tx.remainingRetries === 0 ? 'Batas retry habis' : `HTTP ${tx.responseCode}`}
+            </span>
+          )}
         </div>
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-3">
+
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 sm:grid-cols-3">
           {(
             [
-              ['Nasabah', tx.customerName ?? '—'],
-              ['Rekening', tx.accountNumber ?? '—'],
-              ['Mandat', `#${tx.mandateId}`],
-              ['No. pelanggan', tx.customerRefNumber ?? '—'],
-              ['Biller', `${tx.billerName ?? '—'}${tx.category ? ` · ${CATEGORY_LABEL[tx.category]}` : ''}`],
-              ['Nominal', formatIDR(tx.amount)],
-              ['Fee', formatIDR(tx.feeAmount)],
-              ['Total', formatIDR(tx.totalDebited)],
-              ['Retry', `${tx.retryCount} / ${tx.maxRetries}`],
-              ['Dieksekusi', formatDateTimeWIB(tx.executedAt)],
+              ['Nasabah', tx.customerName ?? '—', false],
+              ['No. pelanggan', tx.customerRefNumber ?? '—', false],
+              ['Nominal', formatIDR(tx.amount, 0), false],
+              ['Rekening', tx.accountNumber ?? '—', false],
+              ['Mandat', `#${tx.mandateId}`, false],
+              ['Idempotency key', shortKey(tx.idempotencyKey), true],
             ] as const
-          ).map(([k, v]) => (
-            <div key={k}>
-              <dt className="text-[11px] font-semibold text-muted">{k}</dt>
-              <dd className="font-bold break-words">{v}</dd>
+          ).map(([k, v, mono]) => (
+            <div key={k} className="min-w-0">
+              <dt className="text-xs font-semibold text-muted">{k}</dt>
+              <dd className={cn('truncate font-bold', mono ? 'font-mono text-[11.6px] leading-[19.5px]' : 'text-[13px]')} title={mono ? tx.idempotencyKey : undefined}>
+                {v}
+              </dd>
             </div>
           ))}
         </dl>
-        {tx.failureReason && (
-          <div className="rounded-2xl bg-danger-soft/60 p-4 ring-1 ring-brand-soft">
-            <p className="flex items-center gap-2 text-sm font-bold text-brand-ink">
-              <AlertTriangle className="size-4" /> Alasan kegagalan
-            </p>
-            <p className="mt-1 text-xs text-ink-2">{tx.failureReason}</p>
+
+        <section className="flex flex-col gap-1.5 rounded-2xl bg-[#fef1ea] p-3.5 ring-1 ring-brand-soft ring-inset">
+          <p className="flex items-center gap-2 text-[13px] font-extrabold text-brand-ink">
+            <AlertTriangle className="size-4" /> {CAUSE[tx.failureGroup]}
+          </p>
+          <div className="grid grid-cols-3 gap-3 pt-0.5">
+            {(
+              [
+                ['Tagihan', formatIDR(tx.amount, 0), 'text-ink'],
+                ['Fee', formatIDR(tx.feeAmount, 0), 'text-ink'],
+                ['Total didebet', formatIDR(tx.totalDebited, 0), 'text-danger'],
+              ] as const
+            ).map(([k, v, tone]) => (
+              <div key={k} className="min-w-0">
+                <p className="text-xs font-semibold text-muted">{k}</p>
+                <p className={cn('truncate text-base font-extrabold', tone)} title={v}>
+                  {v}
+                </p>
+              </div>
+            ))}
           </div>
-        )}
-        <p className="rounded-xl bg-canvas p-3 font-mono text-[11px] break-all text-muted">Idempotency key: {tx.idempotencyKey}</p>
+          <p className="text-[11.5px] leading-4 font-semibold text-ink-2">{tx.failureReason ?? group.hint(tx)}</p>
+        </section>
+
+        <section>
+          <p className="text-[13px] font-extrabold">Riwayat log sistem</p>
+          <ol className="mt-2 flex flex-col gap-1.5">
+            {log.map((l, i) => (
+              <li key={i} className="flex items-start gap-3">
+                <span className="w-[42px] shrink-0 pt-px font-mono text-[10.8px] leading-[16.5px] text-muted">{l.at ? formatTimeWIB(l.at) : '—'}</span>
+                <span className={cn('mt-1 size-2.5 shrink-0 rounded-full', l.dot)} />
+                <span className="min-w-0 text-[12.5px] leading-4 font-bold">
+                  {l.title} <span className="text-[11.5px] font-medium text-muted">· {l.note}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
+        </section>
 
         <div role="radiogroup" aria-label="Tindakan admin" className="flex flex-col gap-2">
-          <p className="text-sm font-bold">Tindakan admin</p>
+          <p className="text-[13px] font-extrabold">Tindakan admin</p>
           {(
             [
-              ['retry', 'Retry Now', retryable ? 'Idempotency key dipertahankan · tidak ada debet ganda' : tx.failureGroup === 'REFERENCE' ? 'Tidak tersedia: nomor pelanggan perlu diperbaiki nasabah' : 'Tidak tersedia: kuota retry habis'],
+              ['retry', 'Retry Now', 'Idempotency key dipertahankan · tidak ada debet ganda'],
               ['auto', 'Biarkan retry otomatis', 'Diproses pada Trigger Retry Queue berikutnya'],
             ] as const
-          ).map(([v, t, d]) => (
+          )
+            // Options that cannot run are hidden, not disabled.
+            .filter(([v]) => v === 'auto' || retryable)
+            .map(([v, title, desc]) => (
             <button
               key={v}
               type="button"
               role="radio"
               aria-checked={action === v}
               onClick={() => setAction(v)}
-              className={cn('flex items-start gap-3 rounded-2xl p-3 text-left ring-[1.5px] ring-inset', action === v ? 'bg-teal-soft ring-ink' : 'ring-line')}
+              className={cn('flex min-h-[50px] items-center gap-3 rounded-2xl px-3.5 py-2 text-left ring-inset', action === v ? 'bg-teal-soft ring-2 ring-ink' : 'ring-[1.5px] ring-line')}
             >
-              {action === v ? <CheckCircle2 className="mt-0.5 size-4" /> : <Circle className="mt-0.5 size-4 text-subtle" />}
-              <span>
-                <span className="block text-sm font-bold">{t}</span>
-                <span className="block text-xs text-muted">{d}</span>
+              <span className={cn('size-[18px] shrink-0 rounded-full bg-white', action === v ? 'border-[5px] border-ink' : 'ring-[1.5px] ring-subtle ring-inset')} />
+              <span className="min-w-0">
+                <span className="block text-[13px] leading-[17px] font-bold">{title}</span>
+                <span className="block text-[11.5px] leading-[15px] font-medium text-muted">{desc}</span>
               </span>
             </button>
           ))}
@@ -152,10 +215,10 @@ function InspectDrawer({ tx, onClose }: { tx: RetryQueueItem | null; onClose: ()
 export default function RetryQueuePage() {
   const [params, setParams] = useSearchParams()
   const billerId = Number(params.get('billerId')) || undefined
-  const [tab, setTab] = useState<Tab>('ALL')
-  const [search, setSearch] = useState('')
-  const [page, setPage] = useState(1)
-  const [limit, setLimit] = useState(defaultPageSize)
+  const [tab, setTab] = useDraft<Tab>('retry:tab', 'ALL')
+  const [search, setSearch] = useDraft('retry:search', '')
+  const [page, setPage] = useDraft('retry:page', 1)
+  const [limit, setLimit] = useDraft('retry:limit', defaultPageSize)
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [inspect, setInspect] = useState<RetryQueueItem | null>(null)
   const [bulkRunning, setBulkRunning] = useState(false)
@@ -197,20 +260,39 @@ export default function RetryQueuePage() {
   function rowActions(t: RetryQueueItem) {
     return (
       <div className="flex justify-end gap-1.5">
-        <Button size="sm" disabled={!canRetry(t)} loading={retry.isPending && retry.variables === t.transactionId} icon={<RotateCw className="size-3.5" />} onClick={() => retry.mutate(t.transactionId, { onSuccess: (r) => toastSuccess('Retry dieksekusi', `TX #${r.transactionId} → ${r.status}`) })}>
-          Retry Now
-        </Button>
+        {canRetry(t) && (
+          <Button size="sm" loading={retry.isPending && retry.variables === t.transactionId} icon={<RotateCw className="size-3.5" />} onClick={() => retry.mutate(t.transactionId, { onSuccess: (r) => toastSuccess('Retry dieksekusi', `TX #${r.transactionId} → ${r.status}`) })}>
+            Retry Now
+          </Button>
+        )}
         <Button size="sm" variant="secondary" aria-label={`Inspect ${txCode(t)}`} title="Inspect" icon={<Search className="size-3.5" />} onClick={() => setInspect(t)} />
       </div>
     )
   }
 
+  // Select-all covers only rows that can actually be retried on this page.
+  const selectable = (query.data?.items ?? []).filter(canRetry)
+  const allSelected = selectable.length > 0 && selectable.every((t) => selected.has(t.transactionId))
+  const someSelected = selectable.some((t) => selected.has(t.transactionId))
+
   const columns: Column<RetryQueueItem>[] = [
     {
       key: 'sel',
-      header: '',
+      header: selectable.length > 0 && (
+        <input
+          type="checkbox"
+          name="retry-all"
+          aria-label="Pilih semua transaksi yang bisa di-retry di halaman ini"
+          checked={allSelected}
+          ref={(el) => {
+            if (el) el.indeterminate = someSelected && !allSelected
+          }}
+          onChange={() => setSelected(allSelected ? new Set() : new Set(selectable.map((t) => t.transactionId)))}
+          className="size-4 align-middle accent-ink"
+        />
+      ),
       mobileHidden: true,
-      cell: (t) => <input type="checkbox" aria-label={`Pilih ${txCode(t)}`} disabled={!canRetry(t)} checked={selected.has(t.transactionId)} onChange={() => toggle(t.transactionId)} className="size-4 accent-ink" />,
+      cell: (t) => canRetry(t) && <input type="checkbox" name="retry" aria-label={`Pilih ${txCode(t)}`} checked={selected.has(t.transactionId)} onChange={() => toggle(t.transactionId)} className="size-4 accent-ink" />,
     },
     { key: 'id', header: 'ID transaksi', mobileHidden: true, cell: (t) => <span className="font-mono text-xs font-bold whitespace-nowrap">{txCode(t)}</span> },
     { key: 'time', header: 'Jam', sortValue: (t) => t.executedAt, cell: (t) => <span title={formatDateTimeWIB(t.executedAt)}>{formatTimeWIB(t.executedAt)}</span> },
@@ -261,11 +343,12 @@ export default function RetryQueuePage() {
     <>
       <PageHeader
         title="Retry Queue & Transaksi Gagal"
-        subtitle={`${formatNumber(s?.total ?? 0)} transaksi butuh penanganan · maks. 3x retry per transaksi`}
+        subtitle={`${formatNumber(s?.total ?? 0)} transaksi · maks. 3x retry`}
         actions={
           <>
             <SearchInput
               placeholder="Cari TX, nasabah, biller"
+              defaultValue={search}
               label="Cari transaksi"
               onSearch={(q) => {
                 setSearch(q)
@@ -283,14 +366,15 @@ export default function RetryQueuePage() {
               placeholder="Semua biller"
               options={(s?.billers ?? []).map((b) => ({ value: String(b.billerId), label: `${b.billerName} · ${b.count}` }))}
             />
-            <Button
-              icon={<RotateCw className="size-4" />}
-              loading={processQueue.isPending}
-              disabled={!s?.total}
-              onClick={() => processQueue.mutate(undefined, { onSuccess: (r) => toastSuccess('Retry Queue diproses', `${r.processedCount} diproses · ${r.succeededCount} sukses · ${r.requeuedCount} antre ulang · ${r.failedCount} gagal`) })}
-            >
-              Trigger Retry Queue ({formatNumber(s?.total ?? 0)})
-            </Button>
+            {!!s?.total && (
+              <Button
+                icon={<RotateCw className="size-4" />}
+                loading={processQueue.isPending}
+                onClick={() => processQueue.mutate(undefined, { onSuccess: (r) => toastSuccess('Retry Queue diproses', `${r.processedCount} diproses · ${r.succeededCount} sukses · ${r.requeuedCount} antre ulang · ${r.failedCount} gagal`) })}
+              >
+                Trigger Retry Queue ({formatNumber(s.total)})
+              </Button>
+            )}
           </>
         }
       />

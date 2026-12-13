@@ -5,12 +5,12 @@ import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Too
 import { useBillerById } from '../../billers/billers.queries'
 import { BillerAvatar } from '../../billers/components/BillerAvatar'
 import { BillerStatusModal } from '../../billers/components/BillerStatusModal'
-import { PageHeader } from '../../components/layout/AppShell'
-import { Badge } from '../../components/ui/Badge'
-import { Button } from '../../components/ui/Button'
-import { Card, CardHeader } from '../../components/ui/Card'
-import { cn } from '../../components/ui/cn'
-import { EmptyState, ErrorState, Skeleton } from '../../components/ui/Feedback'
+import { PageHeader } from '../../components/templates/AppShell'
+import { Badge } from '../../components/atoms/Badge'
+import { Button } from '../../components/atoms/Button'
+import { Card, CardHeader } from '../../components/molecules/Card'
+import { cn } from '../../components/atoms/cn'
+import { EmptyState, ErrorState, Skeleton } from '../../components/molecules/Feedback'
 import { can } from '../../lib/constants'
 import { formatTimeWIB } from '../../lib/date'
 import { formatIDR, formatIDRCompact, formatNumber, formatPercent } from '../../lib/money'
@@ -57,7 +57,7 @@ function LatencyCard({ data }: { data: Incident }) {
     <Card className="min-w-0 pb-4">
       <CardHeader title={`Latensi endpoint ${data.biller.displayName} (p95)`} subtitle={`Hari ini · ${points[0]?.t ?? '—'} – ${points.at(-1)?.t ?? '—'} WIB · ${endpoint}`} action={state && <Badge tone={state.tone} dot>{state.label}</Badge>} />
       {points.length === 0 ? (
-        <EmptyState title="Tidak ada data latensi" message="Biller sedang tidak aktif, endpoint tidak dipanggil." />
+        <EmptyState title="Tidak ada data latensi" message="Biller tidak aktif." />
       ) : (
         <div className="h-56 px-2">
           <ResponsiveContainer>
@@ -133,9 +133,9 @@ export default function IncidentPage() {
   if (health.data && !billerId) {
     return (
       <>
-        <PageHeader title="Insiden Biller" subtitle="Pantau latensi dan error rate endpoint mitra" />
+        <PageHeader title="Insiden Biller" subtitle="Latensi dan error rate endpoint mitra" />
         <Card>
-          <EmptyState icon={<ShieldCheck />} title="Tidak ada insiden aktif" message="Semua biller berjalan dalam ambang latensi dan error rate. Halaman ini diperbarui otomatis." />
+          <EmptyState icon={<ShieldCheck />} title="Tidak ada insiden aktif" message="Latensi dan error rate semua biller normal." />
         </Card>
         <StatusList health={health.data} selected={null} onSelect={select} />
       </>
@@ -175,12 +175,11 @@ export default function IncidentPage() {
             </p>
           </div>
           <div className="flex shrink-0 flex-col gap-2 sm:flex-row lg:flex-col">
-            {canOps && (
+            {canOps && d.impact.heldTransactions > 0 && b.status === 'ACTIVE' && (
               <Button
                 icon={<RotateCw className="size-4" />}
                 title="Proses ulang seluruh Retry Queue sekarang"
                 loading={processQueue.isPending}
-                disabled={d.impact.heldTransactions === 0 || b.status !== 'ACTIVE'}
                 onClick={() => processQueue.mutate(undefined, { onSuccess: (r) => toastSuccess('Retry Queue diproses', `${r.succeededCount} sukses · ${r.requeuedCount} antre ulang · ${r.failedCount} gagal`) })}
               >
                 Switch to Retry
@@ -209,7 +208,7 @@ export default function IncidentPage() {
                 <Skeleton className="h-28" />
               </div>
             ) : d.events.length === 0 ? (
-              <EmptyState title="Belum ada kejadian" message="Kejadian muncul saat biller timeout, masuk Retry Queue, atau diubah statusnya." />
+              <EmptyState title="Belum ada kejadian" message="Timeout, retry, dan perubahan status tercatat di sini." />
             ) : (
               <ol className="flex flex-col gap-3 px-5 pb-5">
                 {d.events.map((e) => (
