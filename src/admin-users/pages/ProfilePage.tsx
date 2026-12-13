@@ -1,14 +1,14 @@
 import { KeyRound, Pencil, Plus, ShieldCheck, UserPlus } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { z } from 'zod'
-import { PageHeader } from '../../components/layout/AppShell'
-import { Badge } from '../../components/ui/Badge'
-import { Button } from '../../components/ui/Button'
-import { Card, CardHeader } from '../../components/ui/Card'
-import { DataTable, type Column } from '../../components/ui/DataTable'
-import { Field, Input, SearchInput, Select } from '../../components/ui/Form'
-import { RowMenu } from '../../components/ui/Menu'
-import { Modal } from '../../components/ui/Overlay'
+import { PageHeader } from '../../components/templates/AppShell'
+import { Badge } from '../../components/atoms/Badge'
+import { Button } from '../../components/atoms/Button'
+import { Card, CardHeader } from '../../components/molecules/Card'
+import { DataTable, type Column } from '../../components/organisms/DataTable'
+import { Field, Input, SearchInput, Select } from '../../components/molecules/Form'
+import { RowMenu } from '../../components/molecules/Menu'
+import { Modal } from '../../components/organisms/Overlay'
 import { can, ROLE_LABEL } from '../../lib/constants'
 import { formatDateWIB } from '../../lib/date'
 import { fieldErrors, zodFieldErrors } from '../../lib/errors'
@@ -83,7 +83,7 @@ function MyProfileCard() {
         </Badge>
       </div>
       <form onSubmit={submit} className="flex flex-col gap-4 p-5" noValidate>
-        <Field label="Username" tag="USERNAME" hint="Tidak bisa diubah; dipakai untuk masuk.">
+        <Field label="Username" tag="USERNAME" hint="Tidak bisa diubah">
           {(id) => <Input id={id} value={admin.username} disabled />}
         </Field>
         <Field label="Nama lengkap" tag="FULL_NAME" required error={errors.fullName}>
@@ -166,7 +166,7 @@ function CreateAdminModal({ onClose }: { onClose: () => void }) {
       onClose={onClose}
       icon={<UserPlus />}
       title="Tambah admin"
-      subtitle="Akun portal SubSync untuk staf BNI"
+      subtitle="Akun staf BNI"
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
@@ -192,7 +192,7 @@ function CreateAdminModal({ onClose }: { onClose: () => void }) {
           {(id) => <Input id={id} type="email" value={form.email} maxLength={100} onChange={(e) => set('email', e.target.value)} aria-invalid={!!errors.email} />}
         </Field>
         <div className="sm:col-span-2">
-          <Field label="Kata sandi awal" tag="PASSWORD_HASH" required error={errors.password} hint="8–128 karakter. Disimpan sebagai hash BCrypt.">
+          <Field label="Kata sandi awal" tag="PASSWORD_HASH" required error={errors.password} hint="8–128 karakter">
             {(id) => <Input id={id} type="password" autoComplete="new-password" value={form.password} maxLength={128} onChange={(e) => set('password', e.target.value)} aria-invalid={!!errors.password} />}
           </Field>
         </div>
@@ -339,9 +339,10 @@ export default function ProfilePage() {
   const manage = can(role, 'users:manage')
   return (
     <>
-      <PageHeader title="Profil & Pengguna" subtitle={manage ? 'Kelola profil Anda dan akun admin portal SubSync' : 'Kelola profil dan kata sandi Anda'} />
+      <PageHeader title="Profil & Pengguna" subtitle={manage ? 'Profil Anda dan akun admin' : 'Profil dan kata sandi'} />
       <div className={manage ? 'grid grid-cols-1 items-start gap-5 xl:grid-cols-[360px_minmax(0,1fr)]' : 'grid grid-cols-1 items-start gap-5 md:grid-cols-2'}>
-        <div className="flex flex-col gap-5">
+        {/* Non-SUPER_ADMIN: `contents` lets both cards sit side by side in the 2-column grid. */}
+        <div className={manage ? 'flex flex-col gap-5' : 'contents'}>
           <MyProfileCard />
           <PasswordCard />
         </div>

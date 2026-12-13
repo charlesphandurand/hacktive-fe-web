@@ -1,16 +1,16 @@
 import { Ban, CheckCircle2, Circle, CircleCheck, Pencil, Plus, Power, Trash2, Wrench } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { PageHeader } from '../../components/layout/AppShell'
-import { Badge, StatusBadge } from '../../components/ui/Badge'
-import { Button } from '../../components/ui/Button'
-import { Card, CardHeader } from '../../components/ui/Card'
-import { cn } from '../../components/ui/cn'
-import { DataTable, type Column } from '../../components/ui/DataTable'
-import { Skeleton } from '../../components/ui/Feedback'
-import { SearchInput, Select } from '../../components/ui/Form'
-import { RowMenu, type MenuItem } from '../../components/ui/Menu'
-import { Modal } from '../../components/ui/Overlay'
+import { PageHeader } from '../../components/templates/AppShell'
+import { Badge, StatusBadge } from '../../components/atoms/Badge'
+import { Button } from '../../components/atoms/Button'
+import { Card, CardHeader } from '../../components/molecules/Card'
+import { cn } from '../../components/atoms/cn'
+import { DataTable, type Column } from '../../components/organisms/DataTable'
+import { Skeleton } from '../../components/molecules/Feedback'
+import { SearchInput, Select } from '../../components/molecules/Form'
+import { RowMenu, type MenuItem } from '../../components/molecules/Menu'
+import { Modal } from '../../components/organisms/Overlay'
 import { HealthBadge, LatencyText, SettlementPill } from '../../dashboard/components/HealthBits'
 import { LIVE_MS, useBillerHealth } from '../../dashboard/dashboard.queries'
 import type { BillerHealth } from '../../dashboard/dashboard.types'
@@ -18,6 +18,7 @@ import { BILLER_CATEGORIES, BILLER_STATUSES, can, CATEGORY_LABEL } from '../../l
 import { formatDateTimeWIB, formatTimeWIB } from '../../lib/date'
 import { formatIDRCompact, formatNumber, formatPercent } from '../../lib/money'
 import { defaultPageSize } from '../../lib/pagination'
+import { useDraft } from '../../lib/useDraft'
 import { useSchedulerStatus } from '../../scheduler/scheduler.queries'
 import { useAuthStore } from '../../stores/useAuthStore'
 import { toastSuccess } from '../../stores/useUiStore'
@@ -150,11 +151,11 @@ export default function BillersPage() {
   const canWrite = can(role, 'billers:write')
   const canStatus = can(role, 'billers:status')
   const navigate = useNavigate()
-  const [page, setPage] = useState(1)
-  const [limit, setLimit] = useState(defaultPageSize)
-  const [search, setSearch] = useState('')
-  const [category, setCategory] = useState<BillerCategory | ''>('')
-  const [status, setStatus] = useState<BillerStatus | ''>('')
+  const [page, setPage] = useDraft('billers:page', 1)
+  const [limit, setLimit] = useDraft('billers:limit', defaultPageSize)
+  const [search, setSearch] = useDraft('billers:search', '')
+  const [category, setCategory] = useDraft<BillerCategory | ''>('billers:category', '')
+  const [status, setStatus] = useDraft<BillerStatus | ''>('billers:status', '')
   const [statusTarget, setStatusTarget] = useState<{ biller: AdminBiller; target: BillerStatus } | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<AdminBiller | null>(null)
   const query = useBillers({ page, limit, search: search || undefined, category: category || undefined, status: status || undefined })
@@ -230,13 +231,14 @@ export default function BillersPage() {
         title="Biller Aktif & Jadwal Recurring"
         subtitle={
           query.data
-            ? `${formatNumber(query.data.meta.total)} biller terhubung via Direct API · ${formatNumber(totalMandates)} mandat aktif · settlement T+0`
+            ? `${formatNumber(query.data.meta.total)} biller · ${formatNumber(totalMandates)} mandat aktif · settlement T+0`
             : 'Katalog mitra Direct API'
         }
         actions={
           <>
             <SearchInput
               placeholder="Cari biller atau kode"
+              defaultValue={search}
               label="Cari biller"
               onSearch={(q) => {
                 setSearch(q)
@@ -266,8 +268,8 @@ export default function BillersPage() {
               options={BILLER_STATUSES.map((s) => ({ value: s, label: STATUS_LABEL[s] }))}
             />
             {canWrite && (
-              <Link to="/admin/billers/new">
-                <Button icon={<Plus className="size-4" />}>Tambah Biller</Button>
+              <Link to="/admin/billers/new" className="w-full md:w-auto">
+                <Button className="w-full" icon={<Plus className="size-4" />}>Tambah Biller</Button>
               </Link>
             )}
           </>

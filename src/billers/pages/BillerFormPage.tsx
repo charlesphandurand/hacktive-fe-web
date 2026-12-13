@@ -2,19 +2,20 @@ import { toastSuccess } from '../../stores/useUiStore'
 import { ArrowLeft, Check, CheckCircle2, Circle, Info, XCircle } from 'lucide-react'
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { PageHeader } from '../../components/layout/AppShell'
-import { Badge } from '../../components/ui/Badge'
-import { Button } from '../../components/ui/Button'
-import { Card } from '../../components/ui/Card'
-import { ErrorState, SkeletonBlock } from '../../components/ui/Feedback'
-import { Field, Input, Segmented, Select } from '../../components/ui/Form'
-import { cn } from '../../components/ui/cn'
+import { PageHeader } from '../../components/templates/AppShell'
+import { Badge } from '../../components/atoms/Badge'
+import { Button } from '../../components/atoms/Button'
+import { Card } from '../../components/molecules/Card'
+import { ErrorState, SkeletonBlock } from '../../components/molecules/Feedback'
+import { Field, Input, Segmented, Select } from '../../components/molecules/Form'
+import { cn } from '../../components/atoms/cn'
 import { BILLER_CATEGORIES, CATEGORY_LABEL } from '../../lib/constants'
 import { fieldErrors, zodFieldErrors } from '../../lib/errors'
 import { addMoney, formatIDR, normalizeMoneyInput } from '../../lib/money'
 import type { AdminBiller } from '../../types/database.types'
 import { useBillerById, useSaveBiller } from '../billers.queries'
 import { billerFormSchema, regexError, type BillerFormInput } from '../billers.schema'
+import { useDraft } from '../../lib/useDraft'
 import { BillerAvatar } from '../components/BillerAvatar'
 
 const EMPTY: BillerFormInput = {
@@ -49,7 +50,7 @@ function fromBiller(b: AdminBiller): BillerFormInput {
 
 function Section({ n, title, desc, children }: { n: number; title: string; desc: string; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-4 border-b border-divider p-5 last:border-0 sm:p-6">
+    <section className="flex flex-col gap-4 border-b border-divider p-4 sm:p-6 last:border-0">
       <div className="flex items-start gap-3">
         <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-lime text-sm font-extrabold">{n}</span>
         <div>
@@ -83,7 +84,8 @@ export default function BillerFormPage() {
 
 function BillerForm({ existing }: { existing: AdminBiller | null }) {
   const navigate = useNavigate()
-  const [form, setForm] = useState<BillerFormInput>(existing ? fromBiller(existing) : EMPTY)
+  // New biller = draft kept across navigation; edits always start from server data.
+  const [form, setForm, clearDraft] = useDraft<BillerFormInput>(existing ? null : 'biller-form:new', () => (existing ? fromBiller(existing) : EMPTY))
   const [clientErrors, setErrors] = useState<Record<string, string>>({})
   const [regexSample, setRegexSample] = useState('')
   const save = useSaveBiller()
@@ -123,6 +125,7 @@ function BillerForm({ existing }: { existing: AdminBiller | null }) {
       { id: existing?.billerId, body, initialStatus: existing ? undefined : status },
       {
         onSuccess: (b) => {
+          if (!existing) clearDraft()
           toastSuccess(existing ? 'Biller diperbarui' : 'Biller berhasil ditambahkan', `${b.displayName} (${b.billerCode}) tersimpan di katalog.`)
           navigate('/admin/billers')
         },
@@ -137,7 +140,7 @@ function BillerForm({ existing }: { existing: AdminBiller | null }) {
       <Link to="/admin/billers" className="flex w-fit items-center gap-1.5 text-xs font-bold text-muted hover:text-ink">
         <ArrowLeft className="size-3.5" /> Kembali ke Biller & Jadwal
       </Link>
-      <PageHeader title={existing ? `Ubah ${existing.displayName}` : 'Tambah Biller Baru'} subtitle="Daftarkan mitra Direct API. Data tersimpan ke tabel BILLERS dan langsung tampil di katalog nasabah." />
+      <PageHeader title={existing ? `Ubah ${existing.displayName}` : 'Tambah Biller Baru'} subtitle="Mitra Direct API untuk katalog nasabah" />
 
       {errCount > 0 && (
         <p role="alert" className="rounded-2xl bg-danger-soft p-3 text-sm font-semibold text-brand-ink">
@@ -219,15 +222,15 @@ function BillerForm({ existing }: { existing: AdminBiller | null }) {
                 {(fid) => <MoneyInput id={fid} value={form.merchantFee} onChange={(v) => set('merchantFee', v)} suffix="/ transaksi" invalid={Boolean(errors.merchantFee)} />}
               </Field>
             </div>
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-3 gap-2 sm:gap-3">
               {[
-                ['Total fee per transaksi', formatIDR(addMoney(bni, merchant), 0)],
-                ['FBI BNI per transaksi', formatIDR(bni, 0)],
-                ['Estimasi tagihan nasabah', form.billingNature === 'FIXED' ? formatIDR(addMoney(fixed, bni), 0) : 'amount + fee BNI'],
+                ['Total fee / trx', formatIDR(addMoney(bni, merchant), 0)],
+                ['FBI BNI / trx', formatIDR(bni, 0)],
+                ['Tagihan nasabah', form.billingNature === 'FIXED' ? formatIDR(addMoney(fixed, bni), 0) : 'amount + fee BNI'],
               ].map(([k, v]) => (
-                <div key={k} className="rounded-2xl bg-canvas p-3">
-                  <p className="text-[11px] font-semibold text-muted">{k}</p>
-                  <p className="text-base font-extrabold">{v}</p>
+                <div key={k} className="min-w-0 rounded-2xl bg-canvas p-2.5 sm:p-3">
+                  <p className="text-[11px] leading-tight font-semibold text-muted">{k}</p>
+                  <p className="text-sm leading-tight break-words font-extrabold sm:text-base">{v}</p>
                 </div>
               ))}
             </div>
@@ -248,7 +251,7 @@ function BillerForm({ existing }: { existing: AdminBiller | null }) {
                   role="radio"
                   aria-checked={form.status === v}
                   onClick={() => set('status', v)}
-                  className={cn('flex items-start gap-3 rounded-2xl p-4 text-left ring-[1.5px] ring-inset', form.status === v ? 'bg-teal-soft ring-ink' : 'ring-line hover:bg-canvas')}
+                  className={cn('flex items-start gap-3 rounded-2xl p-3 text-left sm:p-4 ring-[1.5px] ring-inset', form.status === v ? 'bg-teal-soft ring-ink' : 'ring-line hover:bg-canvas')}
                 >
                   {form.status === v ? <CheckCircle2 className="mt-0.5 size-4" /> : <Circle className="mt-0.5 size-4 text-subtle" />}
                   <span>
@@ -261,15 +264,15 @@ function BillerForm({ existing }: { existing: AdminBiller | null }) {
           </Section>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-divider p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-divider p-4 sm:p-5">
             <span className="text-xs text-muted">
               Field bertanda <span className="text-brand">*</span> wajib diisi
             </span>
-            <div className="flex gap-2">
+            <div className="flex w-full gap-2 sm:w-auto">
               <Button variant="secondary" onClick={() => navigate('/admin/billers')}>
                 Batal
               </Button>
-              <Button type="submit" loading={save.isPending} icon={<Check className="size-4" />}>
+              <Button type="submit" className="flex-1 sm:flex-none" loading={save.isPending} icon={<Check className="size-4" />}>
                 Simpan Biller
               </Button>
             </div>

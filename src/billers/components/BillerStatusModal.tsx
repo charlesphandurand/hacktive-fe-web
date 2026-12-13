@@ -1,10 +1,10 @@
 import { AlertTriangle, ArrowRight, Power, Trash2, Wrench } from 'lucide-react'
 import { useState } from 'react'
-import { StatusBadge } from '../../components/ui/Badge'
-import { Button } from '../../components/ui/Button'
-import { cn } from '../../components/ui/cn'
-import { Field, Input, Select, Textarea } from '../../components/ui/Form'
-import { Modal } from '../../components/ui/Overlay'
+import { StatusBadge } from '../../components/atoms/Badge'
+import { Button } from '../../components/atoms/Button'
+import { cn } from '../../components/atoms/cn'
+import { Field, Input, Select, Textarea } from '../../components/molecules/Form'
+import { Modal } from '../../components/organisms/Overlay'
 import { useBillerHealth } from '../../dashboard/dashboard.queries'
 import { CATEGORY_LABEL } from '../../lib/constants'
 import { formatDateTimeWIB, formatTimeWIB, shiftDate, todayWIB } from '../../lib/date'
@@ -82,6 +82,7 @@ export function BillerStatusModal({ biller, target, onClose }: { biller: AdminBi
   return (
     <Modal
       open
+      size={maintenance ? 'lg' : 'md'}
       onClose={onClose}
       icon={<Icon />}
       title={`Ubah status ${biller.displayName} ke ${LABEL[target]}?`}
@@ -126,12 +127,15 @@ export function BillerStatusModal({ biller, target, onClose }: { biller: AdminBi
 
         {maintenance && (
           <>
-            <Field label="Alasan" required error={touched ? reasonError : undefined}>
-              {(id) => <Select id={id} size="lg" value={reason} onChange={setReason} options={REASONS} placeholder="Pilih alasan" invalid={touched && !!reasonError} />}
-            </Field>
-            <Field label="Catatan untuk tim" hint="Opsional. Tampil di halaman Insiden Biller.">
-              {(id) => <Textarea id={id} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder="contoh: Tahan penagihan sampai mitra konfirmasi endpoint pulih." />}
-            </Field>
+            {/* Side by side on desktop so the whole form fits without scrolling */}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Alasan" required error={touched ? reasonError : undefined}>
+                {(id) => <Select id={id} size="lg" value={reason} onChange={setReason} options={REASONS} placeholder="Pilih alasan" invalid={touched && !!reasonError} />}
+              </Field>
+              <Field label="Catatan untuk tim" hint="Opsional. Tampil di halaman Insiden Biller.">
+                {(id) => <Textarea id={id} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder="contoh: Tahan penagihan sampai mitra konfirmasi endpoint pulih." />}
+              </Field>
+            </div>
             <div role="radiogroup" aria-label="Aktif kembali" className="flex flex-col gap-2">
               <p className="text-xs font-bold text-ink">Aktif kembali</p>
               <div className="grid gap-2 sm:grid-cols-2">
@@ -160,7 +164,7 @@ export function BillerStatusModal({ biller, target, onClose }: { biller: AdminBi
                 ))}
               </div>
               {mode === 'scheduled' && (
-                <Field label="Waktu aktif kembali (WIB)" hint="Cron backend mengaktifkan biller otomatis, dicek tiap menit." error={touched ? scheduleError : undefined}>
+                <Field label="Waktu aktif kembali (WIB)" hint="Biller aktif otomatis pada waktu ini." error={touched ? scheduleError : undefined}>
                   {(id) => <Input id={id} type="datetime-local" value={reactivateAt} onChange={(e) => setReactivateAt(e.target.value)} aria-invalid={touched && !!scheduleError} />}
                 </Field>
               )}
