@@ -1,16 +1,16 @@
-import { ArrowRight, CalendarCheck, CheckCheck, Download, FileSpreadsheet, FileText, Sheet, TrendingUp, Wallet } from 'lucide-react'
+import { ArrowRight, Banknote, CheckCheck, Download, FileSpreadsheet, FileText, Sheet, TrendingUp, Wallet } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Bar, CartesianGrid, Cell, ComposedChart, Line, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis, type TooltipContentProps } from 'recharts'
 import type { NameType, ValueType } from 'recharts/types/component/DefaultTooltipContent'
-import { PageHeader } from '../../components/layout/AppShell'
-import { Button } from '../../components/ui/Button'
-import { Card, CardHeader, KpiCard } from '../../components/ui/Card'
-import { cn } from '../../components/ui/cn'
-import { EmptyState, ErrorState, Skeleton } from '../../components/ui/Feedback'
-import { Segmented, Select } from '../../components/ui/Form'
-import { RowMenu } from '../../components/ui/Menu'
-import { RangeCalendar, type DateRange } from '../../components/ui/RangeCalendar'
+import { PageHeader } from '../../components/templates/AppShell'
+import { Button } from '../../components/atoms/Button'
+import { Card, CardHeader, KpiCard } from '../../components/molecules/Card'
+import { cn } from '../../components/atoms/cn'
+import { EmptyState, ErrorState, Skeleton } from '../../components/molecules/Feedback'
+import { Segmented, Select } from '../../components/molecules/Form'
+import { RowMenu } from '../../components/molecules/Menu'
+import { RangeCalendar, type DateRange } from '../../components/molecules/RangeCalendar'
 import { BillerAvatar } from '../../billers/components/BillerAvatar'
 import { useOverview } from '../../dashboard/dashboard.queries'
 import type { Overview, OverviewQuery } from '../../dashboard/dashboard.types'
@@ -18,6 +18,7 @@ import { BILLER_CATEGORIES, CATEGORY_COLOR, CATEGORY_LABEL } from '../../lib/con
 import { exportCsv, exportPdf, exportXls, type Report } from '../../lib/report'
 import { formatDateWIB, formatLongDateWIB, formatTimeWIB, shiftDate, todayWIB } from '../../lib/date'
 import { formatIDR, formatIDRCompact, formatNumber, formatPercent, toDecimal } from '../../lib/money'
+import { useDraft } from '../../lib/useDraft'
 import { useAuthStore } from '../../stores/useAuthStore'
 import type { BillerCategory } from '../../types/database.types'
 
@@ -34,6 +35,15 @@ const at = (date: string) => `${date}T12:00:00+07:00`
 
 function periodLabel(q: { fromDate: string; toDate: string }) {
   return q.fromDate === q.toDate ? formatLongDateWIB(at(q.fromDate)) : `${formatDateWIB(at(q.fromDate))} – ${formatDateWIB(at(q.toDate))}`
+}
+
+/** Short label for the period tab so the header does not wrap: "10–12 Des", "28 Nov – 3 Des". */
+function shortRangeLabel(q: { fromDate: string; toDate: string }) {
+  const [d1, m1, y1] = formatDateWIB(at(q.fromDate)).split(' ')
+  const [d2, m2, y2] = formatDateWIB(at(q.toDate)).split(' ')
+  if (q.fromDate === q.toDate) return `${d1} ${m1}`
+  if (y1 !== y2) return `${d1} ${m1} ${y1.slice(2)} – ${d2} ${m2} ${y2.slice(2)}`
+  return m1 === m2 ? `${d1}–${d2} ${m2}` : `${d1} ${m1} – ${d2} ${m2}`
 }
 
 function overviewReport(d: Overview, printedBy: string): Report {
@@ -145,10 +155,10 @@ function RangePopover({ value, onApply, onClose }: { value: Range; onApply: (r: 
 }
 
 export default function BatchPage() {
-  const [period, setPeriod] = useState<Period>('today')
-  const [custom, setCustom] = useState<Range>(() => rangeFor('7d'))
+  const [period, setPeriod] = useDraft<Period>('batch:period', 'today')
+  const [custom, setCustom] = useDraft<Range>('batch:range', () => rangeFor('7d'))
   const [rangeOpen, setRangeOpen] = useState(false)
-  const [category, setCategory] = useState<BillerCategory | ''>('')
+  const [category, setCategory] = useDraft<BillerCategory | ''>('batch:category', '')
   const admin = useAuthStore((s) => s.admin)
   const printedBy = admin ? `${admin.fullName} (${admin.username})` : 'Admin'
 
@@ -166,9 +176,11 @@ export default function BatchPage() {
         title="Batch & Recurring Analytics"
         subtitle={
           <span className="inline-flex flex-wrap items-center gap-x-1.5">
-            Eksekusi autodebet harian · {periodLabel(dates)} · batch 05:15 WIB
+            {/* nowrap chunks: the line breaks only between parts, never inside a date */}
+            <span className="whitespace-nowrap">{periodLabel(dates)} ·</span>
+            <span className="whitespace-nowrap">batch 05:15 WIB</span>
             {query.dataUpdatedAt > 0 && (
-              <span className="inline-flex items-center gap-1 font-semibold text-success" title="Data diperbarui otomatis tiap 15 detik">
+              <span className="inline-flex items-center gap-1 font-semibold whitespace-nowrap text-success" title="Data diperbarui otomatis tiap 15 detik">
                 · <span className="size-1.5 animate-pulse rounded-full bg-success" /> Live {formatTimeWIB(new Date(query.dataUpdatedAt))}
               </span>
             )}
@@ -176,7 +188,7 @@ export default function BatchPage() {
         }
         actions={
           <>
-            <div className="relative max-w-full">
+            <div className="relative w-full md:w-auto">
               <Segmented
                 label="Periode"
                 value={period}
@@ -185,7 +197,7 @@ export default function BatchPage() {
                   { value: 'today', label: 'Hari ini' },
                   { value: '7d', label: '7 Hari' },
                   { value: '30d', label: '30 Hari' },
-                  { value: 'range', label: period === 'range' ? periodLabel(custom) : 'Rentang' },
+                  { value: 'range', label: period === 'range' ? shortRangeLabel(custom) : 'Rentang' },
                 ]}
               />
               {rangeOpen && (
@@ -202,7 +214,7 @@ export default function BatchPage() {
             </div>
             <Select
               aria-label="Filter kategori"
-              className="w-44"
+              className="min-w-0 flex-1 md:w-44 md:flex-none"
               value={category}
               onChange={setCategory}
               placeholder="Semua kategori"
@@ -247,7 +259,7 @@ export default function BatchPage() {
                 />
                 <KpiCard label="Transaksi terjadwal" value={formatNumber(d.kpi.total)} foot={`${formatNumber(d.kpi.success)} sukses · ${formatNumber(d.kpi.retry)} antre · ${formatNumber(d.kpi.failed)} gagal`} icon={<CheckCheck />} color="lime" />
                 <KpiCard label="Volume terselesaikan" value={formatIDRCompact(d.kpi.settledVolume)} foot={`${formatIDR(d.kpi.settledVolume, 0)} tuntas`} icon={<Wallet />} color="blue" />
-                <KpiCard label={single ? 'Fee-Based Income hari ini' : 'Fee-Based Income periode'} value={formatIDRCompact(d.kpi.feeBasedIncome)} foot={formatIDR(d.kpi.feeBasedIncome, 0)} icon={<CalendarCheck />} color="yellow" />
+                <KpiCard label={single ? 'Fee-Based Income hari ini' : 'Fee-Based Income periode'} value={formatIDRCompact(d.kpi.feeBasedIncome)} foot={formatIDR(d.kpi.feeBasedIncome, 0)} icon={<Banknote />} color="yellow" />
               </>
             )}
           </div>
@@ -260,10 +272,10 @@ export default function BatchPage() {
                 action={
                   <span className="flex gap-3 text-xs font-semibold text-ink-2">
                     <span className="flex items-center gap-1.5">
-                      <span className="size-2.5 rounded-[3px]" style={{ background: COLOR.success }} /> Sukses (kiri)
+                      <span className="size-2.5 rounded-[3px]" style={{ background: COLOR.success }} /> Sukses
                     </span>
                     <span className="flex items-center gap-1.5">
-                      <span className="size-2.5 rounded-full" style={{ background: COLOR.failed }} /> Gagal + retry (kanan)
+                      <span className="size-2.5 rounded-full" style={{ background: COLOR.failed }} /> Gagal + retry
                     </span>
                   </span>
                 }
@@ -276,18 +288,18 @@ export default function BatchPage() {
                     <ComposedChart data={d.trend} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
                       <CartesianGrid vertical={false} stroke="#f0f0f0" />
                       <XAxis dataKey="date" tickFormatter={(v: string) => (d.trend.length > 31 ? `${v.slice(8)}/${v.slice(5, 7)}` : v.slice(8))} tick={{ fontSize: 11, fill: '#8a8a8a' }} axisLine={false} tickLine={false} minTickGap={8} />
-                      <YAxis yAxisId="ok" allowDecimals={false} tick={{ fontSize: 11, fill: '#8a8a8a' }} axisLine={false} tickLine={false} width={36} />
-                      <YAxis yAxisId="bad" orientation="right" allowDecimals={false} tick={{ fontSize: 11, fill: '#8a8a8a' }} axisLine={false} tickLine={false} width={30} />
-                      <Tooltip labelFormatter={(v) => formatDateWIB(at(String(v)))} formatter={(v, name) => [formatNumber(Number(v)), name === 'success' ? 'Sukses' : 'Gagal + retry']} />
-                      <Bar yAxisId="ok" dataKey="success" fill={COLOR.success} radius={[4, 4, 0, 0]} maxBarSize={28} />
-                      <Line yAxisId="bad" dataKey="failed" stroke={COLOR.failed} strokeWidth={2} dot={{ r: 3, fill: '#fff', strokeWidth: 2 }} />
+                      {/* One shared axis: a second scale made 3 failures look taller than 80 successes. */}
+                      <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#8a8a8a' }} axisLine={false} tickLine={false} width={36} />
+                      <Tooltip itemSorter={(i) => (i.dataKey === 'success' ? 0 : 1)} labelFormatter={(v) => formatDateWIB(at(String(v)))} formatter={(v, name) => [formatNumber(Number(v)), name === 'success' ? 'Sukses' : 'Gagal + retry']} />
+                      <Bar dataKey="success" fill={COLOR.success} radius={[4, 4, 0, 0]} maxBarSize={28} />
+                      <Line dataKey="failed" stroke={COLOR.failed} strokeWidth={2} dot={{ r: 3, fill: '#fff', strokeWidth: 2 }} />
                     </ComposedChart>
                   </ResponsiveContainer>
                 )}
               </div>
             </Card>
 
-            <Card className="pb-5">
+            <Card className="flex flex-col pb-5">
               <CardHeader title="Distribusi per kategori" subtitle={single ? 'Transaksi terjadwal hari ini' : 'Transaksi terjadwal periode ini'} />
               {!d ? (
                 <div className="px-5">
@@ -296,11 +308,13 @@ export default function BatchPage() {
               ) : pie.length === 0 ? (
                 <EmptyState title="Belum ada transaksi" message="Belum ada transaksi pada periode dan kategori ini." />
               ) : (
-                <div className="flex items-center gap-4 px-5">
+                <div className="flex flex-1 flex-wrap items-center justify-center gap-x-5 gap-y-4 px-5">
                   <div className="relative size-[136px] shrink-0">
                     {/* Center label first in DOM and below the tooltip (z-0 vs z-10). */}
                     <div className="pointer-events-none absolute inset-0 z-0 flex flex-col items-center justify-center">
-                      <span className="text-xl font-extrabold">{formatNumber(d.kpi.total)}</span>
+                      <span className={cn('max-w-[84px] truncate font-extrabold tabular-nums', formatNumber(d.kpi.total).length > 5 ? 'text-base' : 'text-xl')} title={formatNumber(d.kpi.total)}>
+                        {formatNumber(d.kpi.total)}
+                      </span>
                       <span className="text-[10px] font-bold text-muted">transaksi</span>
                     </div>
                     <div className="relative z-10 size-full">
@@ -316,7 +330,7 @@ export default function BatchPage() {
                       </ResponsiveContainer>
                     </div>
                   </div>
-                  <ul className="flex min-w-0 flex-1 flex-col gap-2 text-xs font-semibold">
+                  <ul className="flex min-w-[150px] flex-1 flex-col gap-2 text-xs font-semibold">
                     {pie.map((p) => (
                       <li key={p.name} className="flex items-center gap-2">
                         <span className="size-2.5 shrink-0 rounded-[3px]" style={{ background: p.color }} />
@@ -344,7 +358,7 @@ export default function BatchPage() {
                 <Skeleton className="h-40" />
               </div>
             ) : d.topBillers.length === 0 ? (
-              <EmptyState title="Belum ada transaksi" message="Biller teratas muncul setelah batch autodebet berjalan." />
+              <EmptyState title="Belum ada transaksi" message="Muncul setelah batch berjalan." />
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-[13px] md:min-w-[720px]">
@@ -356,6 +370,7 @@ export default function BatchPage() {
                       <th scope="col" className="px-4 text-right">Terjadwal</th>
                       <th scope="col" className="hidden px-4 md:table-cell text-right">Sukses</th>
                       <th scope="col" className="hidden px-4 md:table-cell text-right">Gagal · Retry</th>
+                      <th scope="col" className="hidden px-4 md:table-cell text-right" title="Belum dieksekusi (PENDING)">Proses</th>
                       <th scope="col" className="px-4 text-right">Success<span className="hidden md:inline"> rate</span></th>
                     </tr>
                   </thead>
@@ -374,8 +389,10 @@ export default function BatchPage() {
                           <td className="px-4 text-right">{formatNumber(b.total)}</td>
                           <td className="hidden px-4 md:table-cell text-right">{formatNumber(b.success)}</td>
                           <td className="hidden px-4 md:table-cell text-right">
-                            {formatNumber(b.failed)} · <span className={cn(b.retry > 0 && 'text-brand-ink')}>{formatNumber(b.retry)}</span>
+                            <span className={cn(b.failed > 0 && 'font-bold text-danger')}>{formatNumber(b.failed)}</span> · <span className={cn(b.retry > 0 && 'font-bold text-danger')}>{formatNumber(b.retry)}</span>
                           </td>
+                          {/* total also counts PENDING rows, which is why the rate can be < 100% with 0 · 0 */}
+                          <td className="hidden px-4 text-right text-muted md:table-cell">{formatNumber(b.total - b.success - b.failed - b.retry)}</td>
                           <td className="px-4">
                             <span className="flex items-center justify-end gap-2.5">
                               <span className={cn('tabular-nums', low && 'text-brand-ink')}>{formatPercent(b.successRatePercent)}</span>
