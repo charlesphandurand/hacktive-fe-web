@@ -11,7 +11,7 @@ dengan REST API [`../hacktive-be-core`](../hacktive-be-core) (`/api/v1`). Khusus
 | **Retry Queue** | Transaksi gagal per alasan (timeout, saldo, referensi), retry satuan/massal, inspect |
 | **Insiden Biller** | Biller bermasalah: latensi, dampak antrean, log kejadian, hold batch |
 
-Aturan kode untuk kontributor/AI ada di [`CLAUDE.md`](CLAUDE.md). PRD ada di [`AI/`](AI).
+Aturan kode dan ringkasan PRD untuk kontributor/AI ada di [`CLAUDE.md`](CLAUDE.md).
 
 ## Prasyarat
 

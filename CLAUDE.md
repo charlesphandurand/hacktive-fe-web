@@ -1,7 +1,7 @@
 # CLAUDE.md — hacktive-fe-web (wondr SubSync Ops Portal)
 
 Instruksi wajib untuk AI dan kontributor sebelum mengubah kode. Cara menjalankan ada di
-[`README.md`](README.md). PRD asli ada di [`AI/prompt_instruksi_fe_web_wondr_subsync.md`](AI/prompt_instruksi_fe_web_wondr_subsync.md).
+[`README.md`](README.md). Ringkasan PRD ada di bagian akhir file ini (PRD asli sudah dilebur ke sini).
 
 ## Ruang lingkup
 
@@ -29,17 +29,30 @@ src/
 ├── lib/          axios (JWT + refresh), query-client, money, date (WIB), errors, constants (RBAC), pagination, csv
 ├── types/        database.types (enum = CHECK Oracle), feature.types (DTO)
 ├── stores/       useAuthStore (sesi), useUiStore (sidebar, toast)
-├── components/   ui/ (Button, Form, Badge, Card, DataTable, Menu, Modal, Feedback) + layout/ (AppShell, nav)
+├── components/   atomic design (lihat di bawah)
+│   ├── atoms/      Button, Badge/StatusBadge, Logo, cn
+│   ├── molecules/  Form (Field, Input, Textarea, Select, Segmented, SearchInput), Card/KpiCard,
+│   │               Feedback (Skeleton, EmptyState, ErrorState, Toaster), Menu (RowMenu), RangeCalendar
+│   ├── organisms/  DataTable + Pagination, Overlay (Modal, Drawer)
+│   └── templates/  AppShell + PageHeader, nav
 ├── routes/       router, ProtectedRoute, RoleGuard
 ├── auth/         login admin
 ├── billers/      daftar biller, form tambah/ubah, modal status (maintenance manual/terjadwal)
 ├── transactions/ Batch Analytics, Retry Queue + inspect drawer
 ├── dashboard/    API /admin/dashboard/*, halaman Insiden Biller, HealthBits
-└── scheduler/    status job (dipakai timeline biller)
+├── scheduler/    status job (dipakai timeline biller)
+├── notifications/ API inbox admin + NotificationBell (navbar)
+└── admin-users/  profil sendiri + kelola admin (SUPER_ADMIN)
 ```
 
 - `*.api.ts` = HTTP saja; `*.queries.ts` = TanStack Query (cache, polling, invalidasi);
-  `pages/` = container; `components/ui` = tampilan murni.
+  `pages/` = container; `components/` = tampilan murni (tanpa fetch). Pengecualian: `templates/AppShell`
+  memegang sesi (`useMe`, logout) + badge menu dan memasang `notifications/components/NotificationBell`.
+- **Atomic design**: atom tidak mengimpor apa pun selain atom lain; molecule = atom + sedikit state;
+  organism = gabungan molecule (bagian layar utuh); template = kerangka halaman (AppShell);
+  page = `<feature>/pages/*` yang mengisi template dengan data. Komponen khusus satu fitur tetap di
+  `<feature>/components/` (mis. `HealthBits`, `BillerStatusModal`). Impor hanya boleh ke level yang
+  sama atau lebih rendah.
 - Server state hanya di TanStack Query. Zustand hanya sesi + UI. Pilih field Zustand satu per satu
   (`useAuthStore((s) => s.admin?.role)`), jangan ambil seluruh store.
 
@@ -60,13 +73,14 @@ src/
 
 | Kebutuhan | Pakai |
 | --- | --- |
-| Dropdown | `Select` dari `components/ui/Form` (custom listbox, keyboard, bukan `<select>` native) |
+| Dropdown | `Select` dari `components/molecules/Form` (custom listbox, keyboard, bukan `<select>` native; `dropUp` bila di dasar kartu) |
 | Pencarian | `SearchInput` (debounce 300 ms) |
 | Tab / periode | `Segmented` |
-| Menu aksi baris | `RowMenu` dari `components/ui/Menu` |
+| Menu aksi baris | `RowMenu` dari `components/molecules/Menu` |
 | Tabel + pagination bernomor | `DataTable` (`meta`, `pageNoun`, `onLimitChange`). Slot halaman tetap (7 desktop / 5 HP) agar panah tidak bergeser; ukuran awal `defaultPageSize()` = 5 di HP, 10 di desktop |
 | Ekspor | `exportCsv` / `exportXls` / `exportPdf` dari `lib/report.ts` (header logo wondr, footer pencetak + waktu WIB; CSV via `toCsv` dengan pengaman formula injection) |
-| Kalender rentang | `RangeCalendar` dari `components/ui/RangeCalendar` (bukan `<input type="date">`) |
+| Filter / pencarian / draft form yang bertahan saat pindah halaman | `useDraft(key, initial)` dari `lib/useDraft.ts` (sessionStorage, dihapus saat logout; jangan untuk password) |
+| Kalender rentang | `RangeCalendar` dari `components/molecules/RangeCalendar` (bukan `<input type="date">`) |
 | Badge kesehatan / settlement / latensi | `dashboard/components/HealthBits.tsx` |
 
 ## Data real-time
@@ -108,3 +122,35 @@ npm run typecheck && npm run lint && npm test && npm run build
 # BE
 cd ../hacktive-be-core && npx tsc --noEmit
 ```
+
+## Ringkasan PRD (asal: `AI/prompt_instruksi_fe_web_wondr_subsync.md`, sudah dihapus)
+
+- **Peran**: Ops Portal internal BNI untuk katalog biller (CRUD + maintenance/circuit breaker), monitoring
+  batch debit harian WIB + retry queue (timeout `504`), status scheduler, notifikasi operasional, dan
+  dashboard Fee-Based Income + ekspor. Portal nasabah tidak dibuat (lihat Ruang lingkup).
+- **Biometrik**: tidak ada WebAuthn/enrolment di web. `isBiometricVerified` hanya badge read-only
+  ("Terverifikasi via wondr Mobile"). Login web = username/email + password, JWT `accessToken` 15 menit
+  + rotasi `refreshToken` (antrean silent refresh di `lib/axios.ts`).
+- **Desain**: 100% mengikuti Figma wondr by BNI (teal gelap/cerah, aksen oranye/coral, latar off-white,
+  badge semantik `ACTIVE`, `PAUSED`, `MAINTENANCE`, `SUCCESS`, `FAILED`, `RETRY_QUEUE`). Responsif penuh:
+  desktop = sidebar + tabel multi-kolom; HP = drawer + kartu pengganti tabel + kontrol ramah sentuh.
+- **Stack**: React + Vite, Tailwind v4 (`@tailwindcss/vite`, token di `@theme`), `lucide-react`,
+  `recharts`, Axios, TanStack Query, Zustand, Zod (validasi form sebelum request, termasuk uji live
+  `regexValidator` biller).
+- **Docker** (multi-arch `linux/amd64` + `linux/arm64`): `Dockerfile` multi-stage `node:20-alpine` →
+  `nginx:alpine`, `VITE_API_BASE_URL` di-inject saat build; `docker/nginx/` berisi SPA fallback
+  (`try_files $uri $uri/ /index.html`), gzip, cache aset statis; `.dockerignore` mengabaikan
+  `node_modules`, `dist`, `.git`, `.env*` (kecuali `.env.example`); `docker-compose.yml` mandiri pada port
+  yang ada di `ALLOWED_ORIGINS` BE.
+- **Penamaan**: field mengikuti JSON BE (camelCase dari kolom Oracle: `billerCode`, `displayName`,
+  `billingNature` `'FIXED' | 'DYNAMIC'`, `fixedAmount`, `bniFee`, `merchantFee`, `regexValidator`,
+  `endpointUrl`, `mandateId`, `customerRefNumber`, `responseCode`, `failureReason`, `retryCount`,
+  `idempotencyKey`, `executedAt`, dst.). Union type = `CHECK` Oracle: role `ADMIN_OPS | ADMIN_BIZ |
+  SUPER_ADMIN`; biller `ACTIVE | MAINTENANCE | INACTIVE`; mandat `ACTIVE | PAUSED | TERMINATED`;
+  transaksi `PENDING | SUCCESS | FAILED | RETRY_QUEUE`; kategori notifikasi `SUBSCRIPTION | TRANSACTION |
+  SECURITY | OPERATIONS | SYSTEM | PROMO`.
+- **Envelope**: sukses `{ success: true, message, data, meta?: { page, limit, total, totalPages } }`;
+  error `{ success: false, error: { code, message, details[], requestId } }`. `ErrorState` menampilkan
+  `requestId` sebagai kode referensi + tombol *Coba Lagi*.
+- **Prinsip**: SOLID (pisah `*.api.ts` / `*.queries.ts` / komponen murni / `pages/`; props generik
+  untuk tabel, filter, modal, field), DRY (satu `DataTable`, satu Toaster), RBAC pada menu dan tombol aksi.
