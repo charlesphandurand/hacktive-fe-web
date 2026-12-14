@@ -1,0 +1,218 @@
+[
+  {
+    "role": "super-admin",
+    "step": "login ditolak password salah",
+    "ok": true,
+    "file": "01-super-admin-login-ditolak-password-salah.png"
+  },
+  {
+    "role": "super-admin",
+    "step": "login berhasil ke batch analytics",
+    "ok": true,
+    "file": "02-super-admin-login-berhasil-ke-batch-analytics.png"
+  },
+  {
+    "role": "super-admin",
+    "step": "batch periode 7 Hari",
+    "ok": true,
+    "file": "03-super-admin-batch-periode-7-hari.png"
+  },
+  {
+    "role": "super-admin",
+    "step": "batch periode 30 Hari",
+    "ok": true,
+    "file": "04-super-admin-batch-periode-30-hari.png"
+  },
+  {
+    "role": "super-admin",
+    "step": "batch periode Hari ini",
+    "ok": true,
+    "file": "05-super-admin-batch-periode-hari-ini.png"
+  },
+  {
+    "role": "super-admin",
+    "step": "batch rentang kalender",
+    "ok": true,
+    "file": "06-super-admin-batch-rentang-kalender.png"
+  },
+  {
+    "role": "super-admin",
+    "step": "batch kalender pilih bulan",
+    "ok": true,
+    "file": "07-super-admin-batch-kalender-pilih-bulan.png"
+  },
+  {
+    "role": "super-admin",
+    "step": "batch filter kategori",
+    "ok": true,
+    "file": "08-super-admin-batch-filter-kategori.png"
+  },
+  {
+    "role": "super-admin",
+    "step": "batch ekspor laporan",
+    "ok": true,
+    "file": "09-super-admin-batch-ekspor-laporan.png"
+  },
+  {
+    "role": "super-admin",
+    "step": "retry queue daftar",
+    "ok": true,
+    "file": "10-super-admin-retry-queue-daftar.png"
+  },
+  {
+    "role": "super-admin",
+    "step": "retry queue filter alasan",
+    "ok": true,
+    "file": "11-super-admin-retry-queue-filter-alasan.png"
+  },
+  {
+    "role": "super-admin",
+    "step": "retry queue cari transaksi",
+    "ok": true,
+    "file": "12-super-admin-retry-queue-cari-transaksi.png"
+  },
+  {
+    "role": "super-admin",
+    "step": "retry queue inspect detail",
+    "ok": true,
+    "file": "13-super-admin-retry-queue-inspect-detail.png"
+  },
+  {
+    "role": "super-admin",
+    "step": "retry queue pilih aksi retry (tanpa eksekusi)",
+    "ok": true,
+    "file": "14-super-admin-retry-queue-pilih-aksi-retry-tanpa-eksekusi.png"
+  },
+  {
+    "role": "super-admin",
+    "step": "biller daftar",
+    "ok": true,
+    "file": "15-super-admin-biller-daftar.png"
+  },
+  {
+    "role": "super-admin",
+    "step": "biller cari",
+    "ok": true,
+    "file": "16-super-admin-biller-cari.png"
+  },
+  {
+    "role": "super-admin",
+    "step": "biller menu aksi",
+    "ok": true,
+    "file": "17-super-admin-biller-menu-aksi.png"
+  },
+  {
+    "role": "super-admin",
+    "step": "biller form validasi wajib",
+    "ok": true,
+    "file": "18-super-admin-biller-form-validasi-wajib.png"
+  },
+  {
+    "role": "super-admin",
+    "step": "biller form pratinjau terisi",
+    "ok": true,
+    "file": "19-super-admin-biller-form-pratinjau-terisi.png"
+  },
+  {
+    "role": "super-admin",
+    "step": "insiden biller",
+    "ok": true,
+    "file": "20-super-admin-insiden-biller.png"
+  },
+  {
+    "role": "super-admin",
+    "step": "insiden pilih biller lain",
+    "ok": true,
+    "file": "21-super-admin-insiden-pilih-biller-lain.png"
+  },
+  {
+    "role": "super-admin",
+    "step": "notifikasi panel",
+    "ok": true,
+    "file": "22-super-admin-notifikasi-panel.png"
+  },
+  {
+    "role": "super-admin",
+    "step": "profil dan pengguna admin",
+    "ok": true,
+    "file": "23-super-admin-profil-dan-pengguna-admin.png"
+  },
+  {
+    "role": "super-admin",
+    "step": "profil ganti sandi tidak cocok",
+    "ok": true,
+    "file": "24-super-admin-profil-ganti-sandi-tidak-cocok.png"
+  },
+  {
+    "role": "super-admin",
+    "step": "profil tambah admin form",
+    "ok": true,
+    "file": "25-super-admin-profil-tambah-admin-form.png"
+  },
+  {
+    "role": "super-admin",
+    "step": "reload tetap login (refresh cookie)",
+    "ok": true,
+    "file": "26-super-admin-reload-tetap-login-refresh-cookie.png"
+  },
+  {
+    "role": "super-admin",
+    "step": "logout konfirmasi",
+    "ok": true,
+    "file": "27-super-admin-logout-konfirmasi.png"
+  },
+  {
+    "role": "super-admin",
+    "step": "logout ke halaman login",
+    "ok": true,
+    "file": "28-super-admin-logout-ke-halaman-login.png"
+  },
+  {
+    "role": "super-admin",
+    "step": "akses admin tanpa login diarahkan ke login",
+    "ok": true,
+    "file": "29-super-admin-akses-admin-tanpa-login-diarahkan-ke-login.png"
+  },
+  {
+    "role": "admin-ops",
+    "step": "login admin ops",
+    "ok": true,
+    "file": "30-admin-ops-login-admin-ops.png"
+  },
+  {
+    "role": "admin-ops",
+    "step": "ops menu retry queue",
+    "ok": true,
+    "file": "31-admin-ops-ops-menu-retry-queue.png"
+  },
+  {
+    "role": "admin-ops",
+    "step": "ops profil tanpa kelola admin",
+    "ok": true,
+    "file": "32-admin-ops-ops-profil-tanpa-kelola-admin.png"
+  },
+  {
+    "role": "admin-biz",
+    "step": "login admin bisnis",
+    "ok": true,
+    "file": "33-admin-biz-login-admin-bisnis.png"
+  },
+  {
+    "role": "admin-biz",
+    "step": "biz sidebar tanpa retry queue",
+    "ok": true,
+    "file": "34-admin-biz-biz-sidebar-tanpa-retry-queue.png"
+  },
+  {
+    "role": "admin-biz",
+    "step": "biz akses url retry queue ditolak",
+    "ok": true,
+    "file": "35-admin-biz-biz-akses-url-retry-queue-ditolak.png"
+  },
+  {
+    "role": "admin-biz",
+    "step": "biz biller tanpa tombol tambah",
+    "ok": true,
+    "file": "36-admin-biz-biz-biller-tanpa-tombol-tambah.png"
+  }
+]
