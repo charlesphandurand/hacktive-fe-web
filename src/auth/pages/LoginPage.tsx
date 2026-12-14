@@ -23,11 +23,10 @@ export default function LoginPage() {
   const [errors, setErrors] = useState<Record<string, string>>({})
   const navigate = useNavigate()
   const role = useAuthStore((s) => s.admin?.role)
-  const token = useAuthStore((s) => s.accessToken)
   const mutation = useAdminLogin()
 
   // Redirect only when idle: during a login mutation the onSuccess navigate handles it
-  if (token && role && !mutation.isPending) return <Navigate to={homePath(role)} replace />
+  if (role && !mutation.isPending) return <Navigate to={homePath(role)} replace />
 
   const submit = (e: FormEvent) => {
     e.preventDefault()

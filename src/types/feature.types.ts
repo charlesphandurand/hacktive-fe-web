@@ -14,7 +14,6 @@ import type {
 /* ---------- auth ---------- */
 export interface TokenPair {
   accessToken: string
-  refreshToken: string
   expiresInSeconds: number
   actorType: ActorType
 }

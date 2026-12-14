@@ -8,10 +8,9 @@ import { useAuthStore } from '../stores/useAuthStore'
 
 /** Requires an admin session; otherwise sends to /login. */
 export function ProtectedRoute() {
-  const token = useAuthStore((s) => s.accessToken)
   const admin = useAuthStore((s) => s.admin)
   const location = useLocation()
-  if (!token || !admin) return <Navigate to="/login" replace state={{ from: location.pathname }} />
+  if (!admin) return <Navigate to="/login" replace state={{ from: location.pathname }} />
   return <Outlet />
 }
 

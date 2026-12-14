@@ -9,13 +9,13 @@ export function useAdminLogin() {
   return useMutation({
     mutationFn: authApi.adminLogin,
     meta: { silentError: true }, // shown inline on the form
-    onSuccess: (r) => setSession({ accessToken: r.accessToken, refreshToken: r.refreshToken, admin: r.admin }),
+    onSuccess: (r) => setSession({ accessToken: r.accessToken, admin: r.admin }),
   })
 }
 
 /** Refreshes the persisted profile (role changes / suspension are picked up here). */
 export function useMe() {
-  const enabled = useAuthStore((s) => Boolean(s.accessToken))
+  const enabled = useAuthStore((s) => Boolean(s.admin))
   const setAdmin = useAuthStore((s) => s.setAdmin)
   return useQuery({
     queryKey: authKeys.me,
@@ -34,9 +34,8 @@ export function useLogout() {
   return useMutation({
     meta: { silentError: true },
     mutationFn: async () => {
-      const rt = useAuthStore.getState().refreshToken
-      // Best effort: local session is cleared even if the server call fails
-      if (rt) await authApi.logout(rt).catch(() => undefined)
+      // Best effort: server revokes the cookie's session; local session is cleared even if this fails
+      await authApi.logout().catch(() => undefined)
     },
     onSettled: () => {
       useAuthStore.getState().clear()

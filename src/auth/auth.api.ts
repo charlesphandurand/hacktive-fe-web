@@ -6,6 +6,6 @@ const deviceInfo = () => `web:${navigator.userAgent}`.slice(0, 150)
 
 export const authApi = {
   adminLogin: (body: AdminLoginInput) => sendData<AdminLoginResult>('post', '/auth/admin/login', { ...body, deviceInfo: deviceInfo() }),
-  logout: (refreshToken: string) => sendData<{ revoked: boolean }>('post', '/auth/logout', { refreshToken }),
+  logout: () => sendData<{ revoked: boolean }>('post', '/auth/logout', {}),
   me: () => getData<MeResult>('/auth/me'),
 }

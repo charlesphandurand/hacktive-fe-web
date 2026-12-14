@@ -8,25 +8,34 @@ import { toApiError } from './errors'
 export const http = axios.create({
   baseURL: API_BASE_URL,
   timeout: 20000,
+  withCredentials: true, // send/receive the httpOnly refresh cookie (scoped to /auth by the BE)
   headers: { 'Content-Type': 'application/json' },
-})
-
-// Request: attach Bearer token
-http.interceptors.request.use((config) => {
-  const token = useAuthStore.getState().accessToken
-  if (token) config.headers.Authorization = `Bearer ${token}`
-  return config
 })
 
 /** One in-flight refresh shared by every 401'd request (refresh-token rotation is single-use). */
 let refreshPromise: Promise<string> | null = null
 
+function sharedRefresh(): Promise<string> {
+  refreshPromise ??= refreshAccessToken().finally(() => {
+    refreshPromise = null
+  })
+  return refreshPromise
+}
+
+// Request: attach Bearer token. After a reload the access token (memory only) is gone:
+// refresh from the cookie first so the first requests do not all bounce with 401.
+http.interceptors.request.use(async (config) => {
+  const { accessToken, admin } = useAuthStore.getState()
+  const isAuthCall = AUTH_PATHS.some((p) => config.url?.includes(p))
+  const token = accessToken ?? (admin && !isAuthCall ? await sharedRefresh().catch(() => null) : null)
+  if (token) config.headers.Authorization = `Bearer ${token}`
+  return config
+})
+
 async function refreshAccessToken(): Promise<string> {
-  const { refreshToken, setTokens } = useAuthStore.getState()
-  if (!refreshToken) throw new Error('No refresh token')
-  // Plain axios (not `http`) so this call never re-enters the interceptor
-  const res = await axios.post<ApiSuccess<TokenPair>>(`${API_BASE_URL}/auth/refresh`, { refreshToken })
-  setTokens({ accessToken: res.data.data.accessToken, refreshToken: res.data.data.refreshToken })
+  // Plain axios (not `http`) so this call never re-enters the interceptor; the refresh token rides in the httpOnly cookie
+  const res = await axios.post<ApiSuccess<TokenPair>>(`${API_BASE_URL}/auth/refresh`, {}, { withCredentials: true })
+  useAuthStore.getState().setAccessToken(res.data.data.accessToken)
   return res.data.data.accessToken
 }
 
@@ -44,10 +53,7 @@ http.interceptors.response.use(
     if (error.response?.status === 401 && original && !original._retry && !isAuthCall) {
       original._retry = true
       try {
-        refreshPromise ??= refreshAccessToken().finally(() => {
-          refreshPromise = null
-        })
-        const token = await refreshPromise
+        const token = await sharedRefresh()
         original.headers.Authorization = `Bearer ${token}`
         return http(original)
       } catch {
