@@ -24,7 +24,7 @@ import type { BillerCategory } from '../../types/database.types'
 
 type Period = 'today' | '7d' | '30d' | 'range'
 const SLA = '98.5'
-const COLOR = { success: '#70e1e5', failed: '#f15a24' }
+const COLOR = { success: '#70e1e5', failed: '#f15a24', retry: '#ffc634' }
 
 function rangeFor(period: Exclude<Period, 'range'>): { fromDate: string; toDate: string } {
   const today = todayWIB()
@@ -70,8 +70,8 @@ function overviewReport(d: Overview, printedBy: string): Report {
       },
       {
         title: 'Tren harian',
-        columns: [{ label: 'Tanggal' }, { label: 'Sukses', kind: 'number' }, { label: 'Gagal + retry', kind: 'number' }],
-        rows: d.trend.map((t) => [formatDateWIB(at(t.date)), t.success, t.failed]),
+        columns: [{ label: 'Tanggal' }, { label: 'Sukses', kind: 'number' }, { label: 'Gagal', kind: 'number' }, { label: 'Retry', kind: 'number' }],
+        rows: d.trend.map((t) => [formatDateWIB(at(t.date)), t.success, t.failed, t.retry]),
       },
       {
         title: 'Distribusi kategori',
@@ -268,14 +268,17 @@ export default function BatchPage() {
             <Card className="min-w-0 pb-4">
               <CardHeader
                 title="Tren transaksi sukses vs gagal"
-                subtitle={d ? `${d.trend.length} hari terakhir · ${formatDateWIB(at(d.trend[0].date))} – ${formatDateWIB(at(d.trend[d.trend.length - 1].date))}` : 'Memuat…'}
+                subtitle={d ? (single ? periodLabel(dates) : `${d.trend.length} hari · ${periodLabel(dates)}`) : 'Memuat…'}
                 action={
                   <span className="flex gap-3 text-xs font-semibold text-ink-2">
                     <span className="flex items-center gap-1.5">
                       <span className="size-2.5 rounded-[3px]" style={{ background: COLOR.success }} /> Sukses
                     </span>
                     <span className="flex items-center gap-1.5">
-                      <span className="size-2.5 rounded-full" style={{ background: COLOR.failed }} /> Gagal + retry
+                      <span className="size-2.5 rounded-full" style={{ background: COLOR.failed }} /> Gagal
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="size-2.5 rounded-full" style={{ background: COLOR.retry }} /> Retry
                     </span>
                   </span>
                 }
@@ -283,6 +286,8 @@ export default function BatchPage() {
               <div className="h-60 px-2">
                 {!d ? (
                   <Skeleton className="mx-3 h-full" />
+                ) : d.trend.every((t) => t.success + t.failed + t.retry === 0) ? (
+                  <EmptyState title="Belum ada transaksi" message="Belum ada transaksi pada periode dan kategori ini." />
                 ) : (
                   <ResponsiveContainer>
                     <ComposedChart data={d.trend} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
@@ -290,9 +295,10 @@ export default function BatchPage() {
                       <XAxis dataKey="date" tickFormatter={(v: string) => (d.trend.length > 31 ? `${v.slice(8)}/${v.slice(5, 7)}` : v.slice(8))} tick={{ fontSize: 11, fill: '#8a8a8a' }} axisLine={false} tickLine={false} minTickGap={8} />
                       {/* One shared axis: a second scale made 3 failures look taller than 80 successes. */}
                       <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#8a8a8a' }} axisLine={false} tickLine={false} width={36} />
-                      <Tooltip itemSorter={(i) => (i.dataKey === 'success' ? 0 : 1)} labelFormatter={(v) => formatDateWIB(at(String(v)))} formatter={(v, name) => [formatNumber(Number(v)), name === 'success' ? 'Sukses' : 'Gagal + retry']} />
+                      <Tooltip itemSorter={(i) => ['success', 'failed', 'retry'].indexOf(String(i.dataKey))} labelFormatter={(v) => formatDateWIB(at(String(v)))} formatter={(v, name) => [formatNumber(Number(v)), ({ success: 'Sukses', failed: 'Gagal', retry: 'Retry' } as Record<string, string>)[String(name)] ?? String(name)]} />
                       <Bar dataKey="success" fill={COLOR.success} radius={[4, 4, 0, 0]} maxBarSize={28} />
                       <Line dataKey="failed" stroke={COLOR.failed} strokeWidth={2} dot={{ r: 3, fill: '#fff', strokeWidth: 2 }} />
+                      <Line dataKey="retry" stroke={COLOR.retry} strokeWidth={2} dot={{ r: 3, fill: '#fff', strokeWidth: 2 }} />
                     </ComposedChart>
                   </ResponsiveContainer>
                 )}
@@ -358,7 +364,7 @@ export default function BatchPage() {
                 <Skeleton className="h-40" />
               </div>
             ) : d.topBillers.length === 0 ? (
-              <EmptyState title="Belum ada transaksi" message="Muncul setelah batch berjalan." />
+              <EmptyState title="Belum ada transaksi" message="Belum ada transaksi pada periode dan kategori ini." />
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-[13px] md:min-w-[720px]">

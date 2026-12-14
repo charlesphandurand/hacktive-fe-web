@@ -20,7 +20,7 @@ export interface Overview {
     settledVolume: Money
     feeBasedIncome: Money
   }
-  trend: { date: string; success: number; failed: number }[]
+  trend: { date: string; success: number; failed: number; retry: number }[]
   categories: { category: BillerCategory; total: number }[]
   topBillers: {
     billerId: number
