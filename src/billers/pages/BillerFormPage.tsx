@@ -152,10 +152,10 @@ function BillerForm({ existing }: { existing: AdminBiller | null }) {
         <Card>
           <Section n={1} title="Informasi biller" desc="Identitas mitra yang tampil di katalog nasabah.">
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Nama tampilan" tag="display_name" required error={errors.displayName}>
+              <Field label="Nama tampilan" required error={errors.displayName}>
                 {(fid) => <Input id={fid} value={form.displayName} aria-invalid={Boolean(errors.displayName)} onChange={(e) => set('displayName', e.target.value)} placeholder="Disney+ Hotstar" />}
               </Field>
-              <Field label="Kode biller" tag="biller_code" required error={errors.billerCode} hint="Huruf kapital, angka, underscore">
+              <Field label="Kode biller" required error={errors.billerCode} hint="Huruf kapital, angka, underscore">
                 {(fid) => <Input id={fid} className="font-mono uppercase" value={form.billerCode} aria-invalid={Boolean(errors.billerCode)} onChange={(e) => set('billerCode', e.target.value.toUpperCase())} placeholder="DISNEY_HOTSTAR" />}
               </Field>
               <Field label="Kategori" required>
@@ -170,7 +170,7 @@ function BillerForm({ existing }: { existing: AdminBiller | null }) {
                 <Segmented label="Jenis penagihan" value={form.billingNature} onChange={(v) => set('billingNature', v)} options={[{ value: 'FIXED', label: 'FIXED' }, { value: 'DYNAMIC', label: 'DYNAMIC' }]} />
               </div>
               {form.billingNature === 'FIXED' && (
-                <Field label="Nominal tetap" tag="fixed_amount" required error={errors.fixedAmount}>
+                <Field label="Nominal tetap" required error={errors.fixedAmount}>
                   {(fid) => <MoneyInput id={fid} value={form.fixedAmount} onChange={(v) => set('fixedAmount', v)} suffix="/ bulan" invalid={Boolean(errors.fixedAmount)} />}
                 </Field>
               )}
@@ -182,10 +182,10 @@ function BillerForm({ existing }: { existing: AdminBiller | null }) {
 
           <Section n={2} title="Integrasi Direct API" desc="Endpoint mitra untuk inquiry tagihan dan eksekusi debet.">
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Endpoint URL" tag="endpoint_url" required error={errors.endpointUrl}>
+              <Field label="Endpoint URL" required error={errors.endpointUrl}>
                 {(fid) => <Input id={fid} className="font-mono text-xs" value={form.endpointUrl} aria-invalid={Boolean(errors.endpointUrl)} onChange={(e) => set('endpointUrl', e.target.value)} placeholder="https://sim-biller.bni.local/disney-hotstar/v1" />}
               </Field>
-              <Field label="Logo URL" tag="logo_url" error={errors.logoUrl} hint="Opsional">
+              <Field label="Logo URL" error={errors.logoUrl} hint="Opsional">
                 {(fid) => <Input id={fid} className="font-mono text-xs" value={form.logoUrl} aria-invalid={Boolean(errors.logoUrl)} onChange={(e) => set('logoUrl', e.target.value)} placeholder="https://…/logo.png" />}
               </Field>
             </div>
@@ -193,7 +193,7 @@ function BillerForm({ existing }: { existing: AdminBiller | null }) {
 
           <Section n={3} title="Validasi ID pelanggan" desc="Aturan input yang dicek di aplikasi sebelum nasabah mengaktifkan mandat.">
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Regex validator" tag="regex_validator" error={errors.regexValidator}>
+              <Field label="Regex validator" error={errors.regexValidator}>
                 {(fid) => <Input id={fid} className="font-mono" value={form.regexValidator ?? ''} aria-invalid={Boolean(errors.regexValidator)} onChange={(e) => set('regexValidator', e.target.value)} placeholder="^08[0-9]{8,11}$" />}
               </Field>
               <Field label="Uji regex" hint={undefined}>
@@ -215,10 +215,10 @@ function BillerForm({ existing }: { existing: AdminBiller | null }) {
 
           <Section n={4} title="Skema fee & settlement" desc="Pembagian biaya admin untuk Fee-Based Income BNI.">
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Fee BNI" tag="bni_fee" required error={errors.bniFee}>
+              <Field label="Fee BNI" required error={errors.bniFee}>
                 {(fid) => <MoneyInput id={fid} value={form.bniFee} onChange={(v) => set('bniFee', v)} suffix="/ transaksi" invalid={Boolean(errors.bniFee)} />}
               </Field>
-              <Field label="Fee merchant" tag="merchant_fee" required error={errors.merchantFee}>
+              <Field label="Fee merchant" required error={errors.merchantFee}>
                 {(fid) => <MoneyInput id={fid} value={form.merchantFee} onChange={(v) => set('merchantFee', v)} suffix="/ transaksi" invalid={Boolean(errors.merchantFee)} />}
               </Field>
             </div>

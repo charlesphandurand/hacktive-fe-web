@@ -6,6 +6,7 @@ import { cn } from '../atoms/cn'
 export type DateRange = { fromDate: string; toDate: string }
 
 const WEEKDAYS = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
 
 /** YYYY-MM -> 42 YYYY-MM-DD cells (Monday first), padded with neighbouring-month days. */
 function monthGrid(month: string): string[] {
@@ -18,10 +19,14 @@ function monthGrid(month: string): string[] {
 /**
  * Inline range calendar (Tailwind, no native date input). First click sets the start,
  * second click sets the end (swapped if earlier). Dates after `max` are disabled.
+ * Clicking the month label switches to a month/year grid to jump without paging month by month.
  */
 export function RangeCalendar({ value, onChange, max }: { value: DateRange; onChange: (r: DateRange) => void; max: string }) {
   const [month, setMonth] = useState(value.toDate.slice(0, 7))
   const [picking, setPicking] = useState(false)
+  const [months, setMonths] = useState(false)
+  const year = month.slice(0, 4)
+  const step = months ? 12 : 1
   const pick = (day: string) => {
     if (!picking) onChange({ fromDate: day, toDate: day })
     else onChange(day < value.fromDate ? { fromDate: day, toDate: value.fromDate } : { fromDate: value.fromDate, toDate: day })
@@ -31,54 +36,76 @@ export function RangeCalendar({ value, onChange, max }: { value: DateRange; onCh
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between">
-        <button type="button" aria-label="Bulan sebelumnya" onClick={() => setMonth(shiftMonth(month, -1))} className="flex size-8 items-center justify-center rounded-full hover:bg-divider">
+        <button type="button" aria-label={months ? 'Tahun sebelumnya' : 'Bulan sebelumnya'} onClick={() => setMonth(shiftMonth(month, -step))} className="flex size-8 items-center justify-center rounded-full hover:bg-divider">
           <ChevronLeft className="size-4" />
         </button>
-        <span className="text-[13px] font-bold" aria-live="polite">
-          {formatMonthLabel(month)}
-        </span>
+        <button type="button" aria-live="polite" aria-expanded={months} onClick={() => setMonths(!months)} className="rounded-full px-3 py-1 text-[13px] font-bold hover:bg-divider">
+          {months ? year : formatMonthLabel(month)}
+        </button>
         <button
           type="button"
-          aria-label="Bulan berikutnya"
-          disabled={month >= max.slice(0, 7)}
-          onClick={() => setMonth(shiftMonth(month, 1))}
+          aria-label={months ? 'Tahun berikutnya' : 'Bulan berikutnya'}
+          disabled={months ? year >= max.slice(0, 4) : month >= max.slice(0, 7)}
+          onClick={() => setMonth([shiftMonth(month, step), max.slice(0, 7)].sort()[0])}
           className="flex size-8 items-center justify-center rounded-full hover:bg-divider disabled:opacity-30 disabled:hover:bg-transparent"
         >
           <ChevronRight className="size-4" />
         </button>
       </div>
-      <div className="grid grid-cols-7 text-center text-[11px] font-bold text-subtle">
-        {WEEKDAYS.map((w) => (
-          <span key={w} className="py-1">
-            {w}
-          </span>
-        ))}
-      </div>
-      <div role="grid" aria-label={formatMonthLabel(month)} className="grid grid-cols-7 gap-y-1">
-        {monthGrid(month).map((day) => {
-          const inMonth = day.startsWith(month)
-          const edge = day === value.fromDate || day === value.toDate
-          const between = day > value.fromDate && day < value.toDate
-          return (
-            <button
-              key={day}
-              type="button"
-              disabled={day > max}
-              aria-pressed={edge}
-              aria-label={day}
-              onClick={() => pick(day)}
-              className={cn(
-                'h-9 text-[13px] font-semibold tabular-nums disabled:cursor-not-allowed disabled:text-line',
-                !inMonth && 'text-subtle',
-                between ? 'bg-lime/40' : 'rounded-full',
-                edge ? 'rounded-full bg-ink font-bold text-white' : !between && 'hover:bg-divider',
-              )}
-            >
-              {Number(day.slice(8))}
-            </button>
-          )
-        })}
-      </div>
+      {months ? (
+        <div role="grid" aria-label={year} className="grid grid-cols-3 gap-2">
+          {MONTHS.map((label, i) => {
+            const m = `${year}-${String(i + 1).padStart(2, '0')}`
+            return (
+              <button
+                key={m}
+                type="button"
+                disabled={m > max.slice(0, 7)}
+                aria-pressed={m === month}
+                onClick={() => (setMonth(m), setMonths(false))}
+                className={cn('h-10 rounded-full text-[13px] font-semibold disabled:cursor-not-allowed disabled:text-line', m === month ? 'bg-ink font-bold text-white' : 'hover:bg-divider')}
+              >
+                {label}
+              </button>
+            )
+          })}
+        </div>
+      ) : (
+        <>
+          <div className="grid grid-cols-7 text-center text-[11px] font-bold text-subtle">
+            {WEEKDAYS.map((w) => (
+              <span key={w} className="py-1">
+                {w}
+              </span>
+            ))}
+          </div>
+          <div role="grid" aria-label={formatMonthLabel(month)} className="grid grid-cols-7 gap-y-1">
+            {monthGrid(month).map((day) => {
+              const inMonth = day.startsWith(month)
+              const edge = day === value.fromDate || day === value.toDate
+              const between = day > value.fromDate && day < value.toDate
+              return (
+                <button
+                  key={day}
+                  type="button"
+                  disabled={day > max}
+                  aria-pressed={edge}
+                  aria-label={day}
+                  onClick={() => pick(day)}
+                  className={cn(
+                    'h-9 text-[13px] font-semibold tabular-nums disabled:cursor-not-allowed disabled:text-line',
+                    !inMonth && 'text-subtle',
+                    between ? 'bg-lime/40' : 'rounded-full',
+                    edge ? 'rounded-full bg-ink font-bold text-white' : !between && 'hover:bg-divider',
+                  )}
+                >
+                  {Number(day.slice(8))}
+                </button>
+              )
+            })}
+          </div>
+        </>
+      )}
     </div>
   )
 }
