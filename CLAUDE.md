@@ -53,7 +53,7 @@ src/
   page = `<feature>/pages/*` yang mengisi template dengan data. Komponen khusus satu fitur tetap di
   `<feature>/components/` (mis. `HealthBits`, `BillerStatusModal`). Impor hanya boleh ke level yang
   sama atau lebih rendah.
-- Server state hanya di TanStack Query. Zustand hanya sesi + UI. Pilih field Zustand satu per satu
+- Server state hanya di TanStack Query. Zustand hanya sesi + UI (middleware `immer`; update lewat mutasi draft). Pilih field Zustand satu per satu
   (`useAuthStore((s) => s.admin?.role)`), jangan ambil seluruh store.
 
 ## Aturan wajib
@@ -80,7 +80,7 @@ src/
 | Tabel + pagination bernomor | `DataTable` (`meta`, `pageNoun`, `onLimitChange`). Slot halaman tetap (7 desktop / 5 HP) agar panah tidak bergeser; ukuran awal `defaultPageSize()` = 5 di HP, 10 di desktop |
 | Ekspor | `exportCsv` / `exportXls` / `exportPdf` dari `lib/report.ts` (header logo wondr, footer pencetak + waktu WIB; CSV via `toCsv` dengan pengaman formula injection) |
 | Filter / pencarian / draft form yang bertahan saat pindah halaman | `useDraft(key, initial)` dari `lib/useDraft.ts` (sessionStorage, dihapus saat logout; jangan untuk password) |
-| Kalender rentang | `RangeCalendar` dari `components/molecules/RangeCalendar` (bukan `<input type="date">`) |
+| Kalender (rentang / satu tanggal) | `RangeCalendar` dari `components/molecules/RangeCalendar` (`single` + `min`/`max`; bukan `<input type="date">` / `datetime-local`) |
 | Badge kesehatan / settlement / latensi | `dashboard/components/HealthBits.tsx` |
 
 ## Data real-time
