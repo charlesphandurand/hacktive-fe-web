@@ -1,4 +1,4 @@
-import type { BillerCategory, BillerStatus, BillingNature, Money } from '../types/database.types'
+import type { BillerCategory, BillerStatus, BillingNature, Money, TransactionStatus } from '../types/database.types'
 
 export interface OverviewQuery {
   fromDate?: string
@@ -50,13 +50,21 @@ export interface BillerHealth {
   todayFailed: number
   todayRetry: number
   successRatePercent: string | null
+  /** Partner-side error rate today (excludes customer-side 422 BALANCE failures). */
   errorRatePercent: string
   /** Simulated partner p95; the BE returns a fresh sample on every poll. */
   latencyP95Ms: number | null
   health: BillerHealthLevel
   settlement: Settlement
   retryQueue: number
+  /** First partner timeout today while actively degraded or recovering with queued retries. */
   incidentSince: string | null
+  lastTransactionStatus: TransactionStatus | null
+  lastTransactionAt: string | null
+  lastSuccessAt: string | null
+  lastPartnerErrorAt: string | null
+  consecutiveSuccesses: number
+  isRecovering: boolean
 }
 
 export interface Incident {

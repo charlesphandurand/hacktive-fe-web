@@ -17,13 +17,19 @@ import { formatIDR, formatIDRCompact, formatNumber, formatPercent } from '../../
 import { useAuthStore } from '../../stores/useAuthStore'
 import { toastSuccess } from '../../stores/useUiStore'
 import { useProcessRetryQueue } from '../../transactions/transactions.queries'
-import type { BillerStatus } from '../../types/database.types'
-import { HealthBadge, LatencyText } from '../components/HealthBits'
+import type { BillerStatus, TransactionStatus } from '../../types/database.types'
+import { HealthBadge, LatencyText, RecoveryBadge } from '../components/HealthBits'
 import { useBillerHealth, useIncident } from '../dashboard.queries'
 import type { BillerHealth, Incident } from '../dashboard.types'
 
 const ATTENTION = ['DEGRADED', 'MAINTENANCE', 'WASPADA'] as const
 const RANK: Record<string, number> = { DEGRADED: 0, MAINTENANCE: 1, WASPADA: 2 }
+const LAST_TX_LABEL: Record<TransactionStatus, string> = {
+  SUCCESS: 'sukses',
+  FAILED: 'gagal',
+  RETRY_QUEUE: 'masuk Retry Queue',
+  PENDING: 'pending',
+}
 
 function sinceLabel(iso: string) {
   const mins = Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 60_000))
@@ -37,15 +43,22 @@ const latencyLabel = (ms: number) => (ms >= 1000 ? seconds(ms) : `${formatNumber
 function headline(i: Incident['biller']) {
   if (i.health === 'DEGRADED') return `${i.displayName} mengalami gangguan koneksi`
   if (i.health === 'MAINTENANCE') return `${i.displayName} dalam maintenance`
-  if (i.health === 'WASPADA') return `${i.displayName} melambat`
-  return `${i.displayName} berjalan normal`
+  if (i.health === 'WASPADA') return i.isRecovering ? `${i.displayName} mulai pulih` : `${i.displayName} melambat`
+  return i.isRecovering ? `${i.displayName} sudah pulih dan berjalan normal` : `${i.displayName} berjalan normal`
 }
 
 function LatencyCard({ data }: { data: Incident }) {
   const points = data.latency.map((p) => ({ t: formatTimeWIB(p.at), ms: p.p95Ms }))
   const peak = Math.max(0, ...data.latency.map((p) => p.p95Ms))
   const now = data.biller.latencyP95Ms
-  const state = now === null ? null : now <= data.thresholdMs ? { tone: 'success' as const, label: 'Normal' } : peak > now * 2 ? { tone: 'brand' as const, label: 'Pulih sebagian' } : { tone: 'brand' as const, label: 'Gangguan' }
+  const state =
+    now === null
+      ? null
+      : now <= data.thresholdMs
+        ? { tone: 'success' as const, label: data.biller.isRecovering ? 'Endpoint pulih' : 'Normal' }
+        : peak > now * 2
+          ? { tone: 'brand' as const, label: 'Pulih sebagian' }
+          : { tone: 'brand' as const, label: 'Gangguan' }
   let endpoint = data.biller.endpointUrl
   try {
     const u = new URL(endpoint)
@@ -77,7 +90,9 @@ function LatencyCard({ data }: { data: Incident }) {
 }
 
 function StatusList({ health, selected, onSelect }: { health: BillerHealth[]; selected: number | null; onSelect: (id: number) => void }) {
-  const attention = health.filter((h) => (ATTENTION as readonly string[]).includes(h.health)).sort((a, b) => RANK[a.health] - RANK[b.health])
+  const attention = health
+    .filter((h) => (ATTENTION as readonly string[]).includes(h.health))
+    .sort((a, b) => RANK[a.health] - RANK[b.health] || Number(a.isRecovering) - Number(b.isRecovering))
   const normal = health.filter((h) => h.health === 'NORMAL').length
   return (
     <Card>
@@ -90,7 +105,11 @@ function StatusList({ health, selected, onSelect }: { health: BillerHealth[]; se
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[13px] font-bold">{h.displayName}</span>
                 <span className="block truncate text-[11px] font-medium text-muted">
-                  {h.latencyP95Ms === null ? 'Endpoint tidak dipanggil' : `p95 ${formatNumber(h.latencyP95Ms)} ms · error ${formatPercent(h.errorRatePercent)}`}
+                  {h.latencyP95Ms === null
+                    ? 'Endpoint tidak dipanggil'
+                    : h.isRecovering
+                      ? `Pulih (${formatNumber(h.consecutiveSuccesses)} sukses) · p95 ${formatNumber(h.latencyP95Ms)} ms`
+                      : `p95 ${formatNumber(h.latencyP95Ms)} ms · error mitra ${formatPercent(h.errorRatePercent)}`}
                 </span>
               </span>
               <HealthBadge value={h.health} />
@@ -152,26 +171,78 @@ export default function IncidentPage() {
           <Skeleton className="h-36 rounded-card" />
         )
       ) : (
-        <section className={cn('flex flex-col gap-4 rounded-card p-5 ring-1 lg:flex-row lg:items-center', b.health === 'NORMAL' ? 'bg-success-soft/50 ring-success-soft' : 'bg-danger-soft/70 ring-brand-soft')}>
-          <span className={cn('flex size-[52px] shrink-0 items-center justify-center rounded-2xl text-white', b.health === 'MAINTENANCE' ? 'bg-ink-2' : b.health === 'NORMAL' ? 'bg-success' : 'bg-brand')}>
-            {b.health === 'MAINTENANCE' ? <Wrench className="size-6" /> : b.health === 'NORMAL' ? <ShieldCheck className="size-6" /> : <WifiOff className="size-6" />}
+        <section
+          className={cn(
+            'flex flex-col gap-4 rounded-card p-5 ring-1 lg:flex-row lg:items-center',
+            b.health === 'NORMAL'
+              ? 'bg-success-soft/50 ring-success-soft'
+              : b.health === 'WASPADA'
+                ? 'bg-warning-soft/60 ring-warning/25'
+                : 'bg-danger-soft/70 ring-brand-soft',
+          )}
+        >
+          <span
+            className={cn(
+              'flex size-[52px] shrink-0 items-center justify-center rounded-2xl text-white',
+              b.health === 'MAINTENANCE'
+                ? 'bg-ink-2'
+                : b.health === 'NORMAL'
+                  ? 'bg-success'
+                  : b.isRecovering
+                    ? 'bg-warning'
+                    : 'bg-brand',
+            )}
+          >
+            {b.health === 'MAINTENANCE' ? (
+              <Wrench className="size-6" />
+            ) : b.health === 'NORMAL' ? (
+              <ShieldCheck className="size-6" />
+            ) : b.isRecovering ? (
+              <CheckCircle2 className="size-6" />
+            ) : (
+              <WifiOff className="size-6" />
+            )}
           </span>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
               <HealthBadge value={b.health} />
-              {b.incidentSince && <span className="rounded-full bg-brand-soft px-2.5 py-0.5 text-brand-ink">504 Gateway Timeout</span>}
-              {b.incidentSince && <span className="text-brand-ink">{sinceLabel(b.incidentSince)}</span>}
+              <RecoveryBadge biller={b} />
+              {b.incidentSince && !b.isRecovering && (
+                <>
+                  <span className="rounded-full bg-brand-soft px-2.5 py-0.5 text-brand-ink">504 Gateway Timeout</span>
+                  <span className="text-brand-ink">{sinceLabel(b.incidentSince)}</span>
+                </>
+              )}
+              {b.incidentSince && b.isRecovering && (
+                <span className="rounded-full bg-white/80 px-2.5 py-0.5 text-ink-2 ring-1 ring-line">
+                  Insiden awal {sinceLabel(b.incidentSince)}
+                </span>
+              )}
               {b.health === 'MAINTENANCE' && <span className="text-ink-2">{b.reactivateAt ? `Aktif kembali otomatis ${formatTimeWIB(b.reactivateAt)} WIB` : 'Aktif kembali manual'}</span>}
             </div>
             <h2 className="mt-1 text-[22px] leading-tight font-extrabold">{headline(b)}</h2>
             <p className="mt-1 text-[13px] font-medium text-ink-2">
               {b.latencyP95Ms !== null && (
                 <>
-                  Latensi p95 <b>{latencyLabel(b.latencyP95Ms)}</b> (normal ≤ {d.thresholdMs} ms) dan error rate <b>{formatPercent(b.errorRatePercent)}</b>.{' '}
+                  Latensi p95 <b>{latencyLabel(b.latencyP95Ms)}</b> (normal ≤ {d.thresholdMs} ms) dan error rate mitra <b>{formatPercent(b.errorRatePercent)}</b>.{' '}
                 </>
               )}
+              {b.isRecovering ? (
+                <>
+                  Partner terdeteksi pulih ({formatNumber(b.consecutiveSuccesses)} sukses beruntun{b.lastSuccessAt ? `, terakhir ${formatTimeWIB(b.lastSuccessAt)} WIB` : ''}).{' '}
+                </>
+              ) : (
+                b.lastTransactionAt &&
+                b.lastTransactionStatus && (
+                  <>
+                    Transaksi terakhir {LAST_TX_LABEL[b.lastTransactionStatus]} pukul {formatTimeWIB(b.lastTransactionAt)} WIB.{' '}
+                  </>
+                )
+              )}
               {b.health === 'MAINTENANCE' && b.maintenanceReason && <>Alasan: {b.maintenanceReason}. </>}
-              {formatNumber(d.impact.heldTransactions)} transaksi tertahan di Retry Queue. Batch berikutnya menagih ±{formatNumber(d.impact.activeMandates)} mandat {b.displayName}.
+              {d.impact.heldTransactions > 0 && b.isRecovering && b.status === 'ACTIVE'
+                ? `${formatNumber(d.impact.heldTransactions)} transaksi tertahan di Retry Queue — aman diproses ulang sekarang.`
+                : `${formatNumber(d.impact.heldTransactions)} transaksi tertahan di Retry Queue. Batch berikutnya menagih ±${formatNumber(d.impact.activeMandates)} mandat ${b.displayName}.`}
             </p>
           </div>
           <div className="flex shrink-0 flex-col gap-2 sm:flex-row lg:flex-col">
