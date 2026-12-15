@@ -1,6 +1,6 @@
 import { ArrowRight, Banknote, CheckCheck, Download, FileSpreadsheet, FileText, Sheet, TrendingUp, Wallet } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link } from 'react-router'
 import { Bar, CartesianGrid, Cell, ComposedChart, Line, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis, type TooltipContentProps } from 'recharts'
 import type { NameType, ValueType } from 'recharts/types/component/DefaultTooltipContent'
 import { PageHeader } from '../../components/templates/AppShell'

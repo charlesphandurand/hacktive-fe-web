@@ -1,6 +1,6 @@
 import { AlertTriangle, ArrowRight, CheckCircle2, Search, RotateCw } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router'
 import { PageHeader } from '../../components/templates/AppShell'
 import { Button } from '../../components/atoms/Button'
 import { DataTable, type Column } from '../../components/organisms/DataTable'

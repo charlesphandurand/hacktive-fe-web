@@ -1,6 +1,6 @@
 import { ChevronDown, ChevronRight, Clock, LogOut, Menu, PanelLeftClose, PanelLeftOpen, UserRound, X } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { useLogout, useMe } from '../../auth/auth.queries'
 import { can, ROLE_LABEL } from '../../lib/constants'
 import { formatLongDateWIB, formatTimeWIB } from '../../lib/date'

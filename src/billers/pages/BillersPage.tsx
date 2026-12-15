@@ -1,6 +1,6 @@
 import { Ban, CheckCircle2, Circle, CircleCheck, Pencil, Plus, Power, Trash2, Wrench } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router'
 import { PageHeader } from '../../components/templates/AppShell'
 import { Badge, StatusBadge } from '../../components/atoms/Badge'
 import { Button } from '../../components/atoms/Button'

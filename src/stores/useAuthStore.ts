@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
+import { immer } from 'zustand/middleware/immer'
 import type { AdminUser } from '../types/database.types'
 
 interface AuthState {
@@ -21,17 +22,30 @@ const empty = { accessToken: null, admin: null }
  */
 export const useAuthStore = create<AuthState>()(
   persist(
-    (set) => ({
+    immer((set) => ({
       ...empty,
-      setSession: ({ accessToken, admin }) => set({ accessToken, admin }),
-      setAccessToken: (accessToken) => set({ accessToken }),
-      setAdmin: (admin) => set({ admin }),
+      setSession: ({ accessToken, admin }) =>
+        set((s) => {
+          s.accessToken = accessToken
+          s.admin = admin
+        }),
+      setAccessToken: (accessToken) =>
+        set((s) => {
+          s.accessToken = accessToken
+        }),
+      setAdmin: (admin) =>
+        set((s) => {
+          s.admin = admin
+        }),
       clear: () => {
         // Drafts belong to the signed-in admin; drop them so the next admin starts clean.
         Object.keys(sessionStorage).forEach((k) => k.startsWith('draft:') && sessionStorage.removeItem(k))
-        set(empty)
+        set((s) => {
+          s.accessToken = empty.accessToken
+          s.admin = empty.admin
+        })
       },
-    }),
+    })),
     // v2: admin-only session shape (old customer sessions are dropped)
     { name: 'subsync-admin-auth', storage: createJSONStorage(() => localStorage), partialize: (s) => ({ admin: s.admin }) },
   ),

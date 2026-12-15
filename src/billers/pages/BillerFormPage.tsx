@@ -1,7 +1,7 @@
 import { toastSuccess } from '../../stores/useUiStore'
 import { ArrowLeft, Check, CheckCircle2, Circle, Info, XCircle } from 'lucide-react'
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router'
 import { PageHeader } from '../../components/templates/AppShell'
 import { Badge } from '../../components/atoms/Badge'
 import { Button } from '../../components/atoms/Button'

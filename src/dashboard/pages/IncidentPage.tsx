@@ -1,6 +1,6 @@
 import { ArrowRight, CheckCircle2, Pause, Power, RotateCw, ShieldCheck, WifiOff, Wrench } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router'
 import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useBillerById } from '../../billers/billers.queries'
 import { BillerAvatar } from '../../billers/components/BillerAvatar'

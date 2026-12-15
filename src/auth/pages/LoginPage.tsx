@@ -1,6 +1,6 @@
 import { ArrowRight, Building2, CalendarClock, Clock, Eye, EyeOff, Info, Lock, RefreshCw, ShieldCheck, User } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
+import { Navigate, useNavigate, useSearchParams } from 'react-router'
 import { Button } from '../../components/atoms/Button'
 import { Logo } from '../../components/atoms/Logo'
 import { homePath } from '../../components/templates/nav'

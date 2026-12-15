@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { immer } from 'zustand/middleware/immer'
 
 export type ToastTone = 'success' | 'error' | 'info'
 
@@ -25,23 +26,37 @@ interface UiState {
 
 let nextId = 1
 
-export const useUiStore = create<UiState>()((set, get) => ({
-  sidebarOpen: localStorage.getItem(SIDEBAR_KEY) !== 'hidden',
-  toggleSidebar: () => {
-    const sidebarOpen = !get().sidebarOpen
-    localStorage.setItem(SIDEBAR_KEY, sidebarOpen ? 'shown' : 'hidden')
-    set({ sidebarOpen })
-  },
-  mobileNavOpen: false,
-  setMobileNavOpen: (mobileNavOpen) => set({ mobileNavOpen }),
-  toasts: [],
-  pushToast: (t) => {
-    const id = nextId++
-    set((s) => ({ toasts: [...s.toasts.slice(-3), { ...t, id }] }))
-    setTimeout(() => get().dismissToast(id), t.tone === 'error' ? 8000 : 4500)
-  },
-  dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((x) => x.id !== id) })),
-}))
+export const useUiStore = create<UiState>()(
+  immer((set, get) => ({
+    sidebarOpen: localStorage.getItem(SIDEBAR_KEY) !== 'hidden',
+    toggleSidebar: () => {
+      set((s) => {
+        s.sidebarOpen = !s.sidebarOpen
+      })
+      localStorage.setItem(SIDEBAR_KEY, get().sidebarOpen ? 'shown' : 'hidden')
+    },
+    mobileNavOpen: false,
+    setMobileNavOpen: (open) =>
+      set((s) => {
+        s.mobileNavOpen = open
+      }),
+    toasts: [],
+    pushToast: (t) => {
+      const id = nextId++
+      set((s) => {
+        s.toasts.push({ ...t, id })
+        // Keep at most 4 toasts on screen.
+        if (s.toasts.length > 4) s.toasts.shift()
+      })
+      setTimeout(() => get().dismissToast(id), t.tone === 'error' ? 8000 : 4500)
+    },
+    dismissToast: (id) =>
+      set((s) => {
+        const i = s.toasts.findIndex((x) => x.id === id)
+        if (i >= 0) s.toasts.splice(i, 1)
+      }),
+  })),
+)
 
 /** Shortcut for success toasts from mutations. */
 export function toastSuccess(title: string, message?: string) {

@@ -1,6 +1,6 @@
 import { ShieldAlert } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { Navigate, Outlet, useLocation } from 'react-router-dom'
+import { Navigate, Outlet, useLocation } from 'react-router'
 import { Card } from '../components/molecules/Card'
 import { EmptyState } from '../components/molecules/Feedback'
 import { ROLE_LABEL, can, type Permission } from '../lib/constants'
