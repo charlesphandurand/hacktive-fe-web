@@ -1,0 +1,60 @@
+﻿wondr SubSync,Batch & Recurring Analytics
+Periode,16 Nov 2026 – 15 Des 2026 · Streaming
+Dicetak oleh,Super Admin SubSync (super.admin)
+Dicetak pada,"15 Des 2026, 16.42 WIB"
+
+Ringkasan
+Metrik,Nilai
+Total transaksi,89
+Sukses,82
+Gagal,5
+Retry Queue,0
+Pending,2
+Success rate,"92,13%"
+Volume terselesaikan,Rp 18.857.990
+Fee-Based Income,Rp 432.500
+
+Tren harian
+Tanggal,Sukses,Gagal,Retry
+16 Nov 2026,3,0,0
+17 Nov 2026,4,0,0
+18 Nov 2026,0,0,0
+19 Nov 2026,0,0,0
+20 Nov 2026,2,0,0
+21 Nov 2026,3,0,0
+22 Nov 2026,2,0,0
+23 Nov 2026,0,0,0
+24 Nov 2026,1,1,0
+25 Nov 2026,2,0,0
+26 Nov 2026,1,1,0
+27 Nov 2026,1,0,0
+28 Nov 2026,1,0,0
+29 Nov 2026,0,0,0
+30 Nov 2026,0,0,0
+1 Des 2026,2,0,0
+2 Des 2026,3,0,0
+3 Des 2026,4,0,0
+4 Des 2026,2,0,0
+5 Des 2026,2,0,0
+6 Des 2026,3,1,0
+7 Des 2026,1,0,0
+8 Des 2026,2,0,0
+9 Des 2026,3,0,0
+10 Des 2026,1,0,0
+11 Des 2026,2,0,0
+12 Des 2026,2,0,0
+13 Des 2026,34,2,0
+14 Des 2026,1,0,0
+15 Des 2026,0,0,0
+
+Distribusi kategori
+Kategori,Transaksi
+Streaming,89
+
+Top 5 biller
+Biller,Kategori,Terjadwal,Sukses,Gagal,Retry,Success rate
+Netflix Standard,Streaming,34,31,2,0,91.18
+YouTube Premium,Streaming,9,8,1,0,88.89
+Prime Video,Streaming,8,8,0,0,100.00
+Viu Premium,Streaming,7,7,0,0,100.00
+Vidio Platinum,Streaming,6,6,0,0,100.00
