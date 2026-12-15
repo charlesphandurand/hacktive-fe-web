@@ -17,26 +17,34 @@ function monthGrid(month: string): string[] {
 }
 
 /**
- * Inline range calendar (Tailwind, no native date input). First click sets the start,
- * second click sets the end (swapped if earlier). Dates after `max` are disabled.
+ * Inline calendar (Tailwind, no native date input). Range: first click sets the start,
+ * second click sets the end (swapped if earlier). `single`: every click sets one date (fromDate = toDate).
+ * Dates outside `min`/`max` are disabled.
  * Clicking the month label switches to a month/year grid to jump without paging month by month.
  */
-export function RangeCalendar({ value, onChange, max }: { value: DateRange; onChange: (r: DateRange) => void; max: string }) {
+export function RangeCalendar({ value, onChange, min = '0000-01-01', max = '9999-12-31', single }: { value: DateRange; onChange: (r: DateRange) => void; min?: string; max?: string; single?: boolean }) {
   const [month, setMonth] = useState(value.toDate.slice(0, 7))
   const [picking, setPicking] = useState(false)
   const [months, setMonths] = useState(false)
   const year = month.slice(0, 4)
   const step = months ? 12 : 1
+  const clamp = (m: string) => [[m, max.slice(0, 7)].sort()[0], min.slice(0, 7)].sort()[1]
   const pick = (day: string) => {
-    if (!picking) onChange({ fromDate: day, toDate: day })
+    if (single || !picking) onChange({ fromDate: day, toDate: day })
     else onChange(day < value.fromDate ? { fromDate: day, toDate: value.fromDate } : { fromDate: value.fromDate, toDate: day })
-    setPicking(!picking)
+    setPicking(!single && !picking)
   }
 
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between">
-        <button type="button" aria-label={months ? 'Tahun sebelumnya' : 'Bulan sebelumnya'} onClick={() => setMonth(shiftMonth(month, -step))} className="flex size-8 items-center justify-center rounded-full hover:bg-divider">
+        <button
+          type="button"
+          aria-label={months ? 'Tahun sebelumnya' : 'Bulan sebelumnya'}
+          disabled={months ? year <= min.slice(0, 4) : month <= min.slice(0, 7)}
+          onClick={() => setMonth(clamp(shiftMonth(month, -step)))}
+          className="flex size-8 items-center justify-center rounded-full hover:bg-divider disabled:opacity-30 disabled:hover:bg-transparent"
+        >
           <ChevronLeft className="size-4" />
         </button>
         <button type="button" aria-live="polite" aria-expanded={months} onClick={() => setMonths(!months)} className="rounded-full px-3 py-1 text-[13px] font-bold hover:bg-divider">
@@ -46,7 +54,7 @@ export function RangeCalendar({ value, onChange, max }: { value: DateRange; onCh
           type="button"
           aria-label={months ? 'Tahun berikutnya' : 'Bulan berikutnya'}
           disabled={months ? year >= max.slice(0, 4) : month >= max.slice(0, 7)}
-          onClick={() => setMonth([shiftMonth(month, step), max.slice(0, 7)].sort()[0])}
+          onClick={() => setMonth(clamp(shiftMonth(month, step)))}
           className="flex size-8 items-center justify-center rounded-full hover:bg-divider disabled:opacity-30 disabled:hover:bg-transparent"
         >
           <ChevronRight className="size-4" />
@@ -60,7 +68,7 @@ export function RangeCalendar({ value, onChange, max }: { value: DateRange; onCh
               <button
                 key={m}
                 type="button"
-                disabled={m > max.slice(0, 7)}
+                disabled={m > max.slice(0, 7) || m < min.slice(0, 7)}
                 aria-pressed={m === month}
                 onClick={() => (setMonth(m), setMonths(false))}
                 className={cn('h-10 rounded-full text-[13px] font-semibold disabled:cursor-not-allowed disabled:text-line', m === month ? 'bg-ink font-bold text-white' : 'hover:bg-divider')}
@@ -88,7 +96,7 @@ export function RangeCalendar({ value, onChange, max }: { value: DateRange; onCh
                 <button
                   key={day}
                   type="button"
-                  disabled={day > max}
+                  disabled={day > max || day < min}
                   aria-pressed={edge}
                   aria-label={day}
                   onClick={() => pick(day)}

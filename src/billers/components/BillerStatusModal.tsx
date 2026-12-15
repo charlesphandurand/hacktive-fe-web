@@ -3,7 +3,8 @@ import { useState } from 'react'
 import { StatusBadge } from '../../components/atoms/Badge'
 import { Button } from '../../components/atoms/Button'
 import { cn } from '../../components/atoms/cn'
-import { Field, Input, Select, Textarea } from '../../components/molecules/Form'
+import { Field, Select, Textarea } from '../../components/molecules/Form'
+import { RangeCalendar } from '../../components/molecules/RangeCalendar'
 import { Modal } from '../../components/organisms/Overlay'
 import { useBillerHealth } from '../../dashboard/dashboard.queries'
 import { CATEGORY_LABEL } from '../../lib/constants'
@@ -22,6 +23,9 @@ const REASONS = [
   'Permintaan mitra / kontrak',
   'Lainnya',
 ].map((r) => ({ value: r, label: r }))
+
+/** Reactivation time slots every 30 minutes (WIB). */
+const TIMES = Array.from({ length: 48 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`).map((t) => ({ value: t, label: `${t} WIB` }))
 
 /** "YYYY-MM-DDTHH:mm" typed in WIB -> ISO instant. */
 function wibInputToIso(value: string): string {
@@ -176,7 +180,26 @@ export function BillerStatusModal({ biller, target, onClose }: { biller: AdminBi
               </div>
               {mode === 'scheduled' && (
                 <Field label="Waktu aktif kembali (WIB)" hint="Biller aktif otomatis pada waktu ini." error={touched ? scheduleError : undefined}>
-                  {(id) => <Input id={id} type="datetime-local" value={reactivateAt} onChange={(e) => setReactivateAt(e.target.value)} aria-invalid={touched && !!scheduleError} />}
+                  {(id) => (
+                    <div className="flex flex-col gap-3 rounded-2xl p-3 ring-[1.5px] ring-inset ring-line">
+                      <RangeCalendar
+                        single
+                        min={todayWIB()}
+                        value={{ fromDate: reactivateAt.slice(0, 10), toDate: reactivateAt.slice(0, 10) }}
+                        onChange={(r) => setReactivateAt(`${r.toDate}T${reactivateAt.slice(11, 16)}`)}
+                      />
+                      <Select
+                        id={id}
+                        aria-label="Jam aktif kembali"
+                        size="lg"
+                        dropUp
+                        invalid={touched && !!scheduleError}
+                        value={reactivateAt.slice(11, 16)}
+                        onChange={(t) => t && setReactivateAt(`${reactivateAt.slice(0, 10)}T${t}`)}
+                        options={TIMES}
+                      />
+                    </div>
+                  )}
                 </Field>
               )}
             </div>
