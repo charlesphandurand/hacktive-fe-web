@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowRight, Power, Trash2, Wrench } from 'lucide-react'
+import { AlertTriangle, ArrowRight, CheckCircle2, Power, Trash2, Wrench } from 'lucide-react'
 import { useState } from 'react'
 import { StatusBadge } from '../../components/atoms/Badge'
 import { Button } from '../../components/atoms/Button'
@@ -44,7 +44,7 @@ function impactFor(target: BillerStatus, name: string, mandates: number, queued:
 export function BillerStatusModal({ biller, target, onClose }: { biller: AdminBiller; target: BillerStatus; onClose: () => void }) {
   const mutation = useSetBillerStatus()
   const health = useBillerHealth().data?.find((h) => h.billerId === biller.billerId)
-  const [reason, setReason] = useState(health?.incidentSince ? REASONS[0].value : '')
+  const [reason, setReason] = useState(health?.incidentSince && !health.isRecovering ? REASONS[0].value : '')
   const [note, setNote] = useState('')
   const [mode, setMode] = useState<'manual' | 'scheduled'>('manual')
   const [reactivateAt, setReactivateAt] = useState(`${shiftDate(todayWIB(), 1)}T04:30`)
@@ -109,10 +109,21 @@ export function BillerStatusModal({ biller, target, onClose }: { biller: AdminBi
           <StatusBadge status={biller.status} /> <ArrowRight className="size-3.5" /> <StatusBadge status={target} />
           {health?.incidentSince && (
             <span className="text-ink-2 sm:ml-auto">
-              Insiden: timeout mitra sejak {formatTimeWIB(health.incidentSince)}
+              {health.isRecovering ? 'Insiden awal' : 'Insiden'}: timeout mitra sejak {formatTimeWIB(health.incidentSince)}
             </span>
           )}
         </div>
+
+        {health?.isRecovering && (
+          <div className="flex items-start gap-2.5 rounded-2xl bg-success-soft/70 p-3.5 text-xs font-semibold text-success ring-1 ring-success/20">
+            <CheckCircle2 className="mt-px size-4 shrink-0" />
+            <span>
+              Partner sudah pulih ({formatNumber(health.consecutiveSuccesses)} transaksi terakhir sukses
+              {health.lastSuccessAt ? `, terakhir ${formatTimeWIB(health.lastSuccessAt)} WIB` : ''}).
+              {maintenance && ' Pertimbangkan memproses Retry Queue terlebih dahulu sebelum menahan biller.'}
+            </span>
+          </div>
+        )}
 
         <div className="rounded-2xl bg-danger-soft/60 p-4 ring-1 ring-brand-soft">
           <p className="flex items-center gap-2 text-sm font-bold text-brand-ink">

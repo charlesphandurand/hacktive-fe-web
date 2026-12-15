@@ -45,6 +45,18 @@ export function formatSinceWIB(value: string | Date): string {
   return isoDateFmt.format(d) === isoDateFmt.format(new Date()) ? timeFmt.format(d) : dateTimeFmt.format(d)
 }
 
+/** Compact relative label for recent instants ("baru saja", "3 menit lalu", "2 jam lalu"). */
+export function formatAgoWIB(value: string | Date | null | undefined): string {
+  const d = toDate(value)
+  if (!d) return '—'
+  const mins = Math.max(0, Math.floor((Date.now() - d.getTime()) / 60_000))
+  if (mins < 1) return 'baru saja'
+  if (mins < 60) return `${mins} menit lalu`
+  const hours = Math.floor(mins / 60)
+  if (hours < 24) return `${hours} jam lalu`
+  return formatSinceWIB(d)
+}
+
 /** "2026-12" -> "Desember 2026" */
 export function formatMonthLabel(month: string): string {
   const d = toDate(`${month}-15T12:00:00+07:00`)

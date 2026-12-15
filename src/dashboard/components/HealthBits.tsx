@@ -1,11 +1,13 @@
 import { Badge, type Tone } from '../../components/atoms/Badge'
 import { cn } from '../../components/atoms/cn'
+import { formatTimeWIB } from '../../lib/date'
 import { formatNumber } from '../../lib/money'
 import type { BillerHealthLevel, Settlement } from '../dashboard.types'
+import { recoverySummary, type RecoveryFields } from '../health'
 
 const SETTLEMENT: Record<Settlement, { tone: Tone; label: string; hint: string }> = {
   NORMAL: { tone: 'success', label: 'Normal', hint: 'Settlement berjalan T+0' },
-  TERTUNDA: { tone: 'brand', label: 'Tertunda', hint: 'Banyak transaksi gagal/timeout hari ini' },
+  TERTUNDA: { tone: 'brand', label: 'Tertunda', hint: 'Endpoint bermasalah atau masih ada antrean Retry Queue' },
   DITUNDA: { tone: 'neutral', label: 'Ditunda', hint: 'Biller tidak aktif, penagihan ditahan' },
 }
 
@@ -31,6 +33,18 @@ export function HealthBadge({ value }: { value: BillerHealthLevel }) {
     <Badge tone={HEALTH[value].tone} dot>
       {HEALTH[value].label}
     </Badge>
+  )
+}
+
+export function RecoveryBadge({ biller }: { biller: RecoveryFields }) {
+  const text = recoverySummary(biller)
+  if (!text) return null
+  return (
+    <span title={biller.lastSuccessAt ? `Terakhir sukses ${formatTimeWIB(biller.lastSuccessAt)} WIB` : undefined}>
+      <Badge tone="success" dot>
+        {text}
+      </Badge>
+    </span>
   )
 }
 

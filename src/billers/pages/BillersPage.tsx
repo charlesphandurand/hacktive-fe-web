@@ -14,6 +14,7 @@ import { Modal } from '../../components/organisms/Overlay'
 import { HealthBadge, LatencyText, SettlementPill } from '../../dashboard/components/HealthBits'
 import { LIVE_MS, useBillerHealth } from '../../dashboard/dashboard.queries'
 import type { BillerHealth } from '../../dashboard/dashboard.types'
+import { recoverySummary } from '../../dashboard/health'
 import { BILLER_CATEGORIES, BILLER_STATUSES, can, CATEGORY_LABEL } from '../../lib/constants'
 import { formatDateTimeWIB, formatTimeWIB } from '../../lib/date'
 import { formatIDRCompact, formatNumber, formatPercent } from '../../lib/money'
@@ -220,7 +221,19 @@ export default function BillersPage() {
       header: 'Status',
       align: 'center',
       sortValue: (b) => b.status,
-      cell: (b) => (b.health && b.status === 'ACTIVE' && b.health.health !== 'NORMAL' ? <HealthBadge value={b.health.health} /> : <StatusBadge status={b.status} />),
+      cell: (b) => {
+        if (!b.health || b.status !== 'ACTIVE') return <StatusBadge status={b.status} />
+        const badge = b.health.health !== 'NORMAL' ? <HealthBadge value={b.health.health} /> : <StatusBadge status={b.status} />
+        if (!b.health.isRecovering) return badge
+        return (
+          <div className="inline-flex flex-col items-center gap-0.5" title={recoverySummary(b.health) ?? undefined}>
+            {badge}
+            <span className="text-[10.5px] font-semibold whitespace-nowrap text-success">
+              Pulih · {formatNumber(b.health.consecutiveSuccesses)} sukses
+            </span>
+          </div>
+        )
+      },
     },
     { key: 'aksi', header: 'Aksi', align: 'center', mobileHidden: true, cell: (b) => <RowMenu label={`Aksi untuk ${b.displayName}`} items={menu(b)} /> },
   ]
@@ -292,7 +305,7 @@ export default function BillersPage() {
               setPage(1)
             }}
             pageNoun="biller"
-            rowClassName={(b) => (b.health?.settlement === 'TERTUNDA' ? 'bg-brand-soft/30' : undefined)}
+            rowClassName={(b) => (b.health?.settlement === 'TERTUNDA' ? (b.health.isRecovering ? 'bg-warning-soft/30' : 'bg-brand-soft/30') : undefined)}
             mobileTitle={(b) => (
               <span className="flex items-center gap-2">
                 <BillerAvatar category={b.category} logoUrl={b.logoUrl} /> {b.displayName}

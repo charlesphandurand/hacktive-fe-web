@@ -1,9 +1,11 @@
-import { AlertTriangle, ArrowRight, Search, RotateCw } from 'lucide-react'
+import { AlertTriangle, ArrowRight, CheckCircle2, Search, RotateCw } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { PageHeader } from '../../components/templates/AppShell'
 import { Button } from '../../components/atoms/Button'
 import { DataTable, type Column } from '../../components/organisms/DataTable'
+import { useBillerHealth } from '../../dashboard/dashboard.queries'
+import { can } from '../../lib/constants'
 import { useAuthStore } from '../../stores/useAuthStore'
 import { toastSuccess } from '../../stores/useUiStore'
 import { SearchInput, Segmented, Select } from '../../components/molecules/Form'
@@ -222,8 +224,10 @@ export default function RetryQueuePage() {
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [inspect, setInspect] = useState<RetryQueueItem | null>(null)
   const [bulkRunning, setBulkRunning] = useState(false)
+  const role = useAuthStore((s) => s.admin?.role)
   const query = useRetryQueue({ page, limit, status: 'RETRY_QUEUE', reason: tab === 'ALL' ? undefined : tab, billerId, search: search || undefined })
   const summary = useRetryQueueSummary()
+  const health = useBillerHealth(can(role, 'dashboard:view'))
   const retry = useRetryOne()
   const processQueue = useProcessRetryQueue()
   const s = summary.data
@@ -379,17 +383,38 @@ export default function RetryQueuePage() {
         }
       />
 
-      {s?.topTimeout && (
-        <div role="alert" className="flex flex-col gap-2 rounded-2xl bg-[#fef1ea] px-4 py-3.5 text-[13px] font-semibold ring-1 ring-brand-soft ring-inset sm:flex-row sm:items-center sm:gap-3">
-          <AlertTriangle className="size-5 shrink-0 text-brand-ink" />
-          <p className="flex-1 leading-[19.5px]">
-            <b className="font-black">{formatNumber(s.topTimeout.count)} transaksi</b> tertahan karena timeout biller {s.topTimeout.billerName} sejak {formatSinceWIB(s.topTimeout.since)} WIB. Idempotency key dipertahankan, jadi retry tidak menyebabkan debet ganda.
-          </p>
-          <Link to={`/admin/incidents?billerId=${s.topTimeout.billerId}`} className="flex shrink-0 items-center gap-1 text-[13px] font-bold text-brand-ink">
-            Lihat insiden <ArrowRight className="size-4" />
-          </Link>
-        </div>
-      )}
+      {s?.topTimeout && (() => {
+        const topHealth = health.data?.find((h) => h.billerId === s.topTimeout?.billerId)
+        const recovering = Boolean(topHealth?.isRecovering)
+        return (
+          <div
+            role="alert"
+            className={cn(
+              'flex flex-col gap-2 rounded-2xl px-4 py-3.5 text-[13px] font-semibold ring-1 ring-inset sm:flex-row sm:items-center sm:gap-3',
+              recovering ? 'bg-warning-soft/70 ring-warning/30' : 'bg-[#fef1ea] ring-brand-soft',
+            )}
+          >
+            {recovering ? (
+              <CheckCircle2 className="size-5 shrink-0 text-success" />
+            ) : (
+              <AlertTriangle className="size-5 shrink-0 text-brand-ink" />
+            )}
+            <p className="flex-1 leading-[19.5px]">
+              <b className="font-black">{formatNumber(s.topTimeout.count)} transaksi</b> tertahan karena timeout biller {s.topTimeout.billerName} sejak {formatSinceWIB(s.topTimeout.since)} WIB. Idempotency key dipertahankan, jadi retry tidak menyebabkan debet ganda.
+              {recovering && topHealth && (
+                <span className="text-success">
+                  {' '}
+                  Partner sudah mulai pulih ({formatNumber(topHealth.consecutiveSuccesses)} sukses beruntun
+                  {topHealth.lastSuccessAt ? `, terakhir ${formatTimeWIB(topHealth.lastSuccessAt)} WIB` : ''}) — aman untuk Trigger Retry Queue.
+                </span>
+              )}
+            </p>
+            <Link to={`/admin/incidents?billerId=${s.topTimeout.billerId}`} className="flex shrink-0 items-center gap-1 text-[13px] font-bold text-brand-ink">
+              Lihat insiden <ArrowRight className="size-4" />
+            </Link>
+          </div>
+        )
+      })()}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Segmented
