@@ -26,16 +26,18 @@ Instruksi wajib untuk AI dan kontributor sebelum mengubah kode. Cara menjalankan
 
 ```text
 src/
-├── lib/          axios (JWT + refresh), query-client, money, date (WIB), errors, constants (RBAC), pagination, csv
+├── lib/          axios (Bearer + silent refresh 401), query-client, money, date (WIB), errors, constants (RBAC),
+│                 pagination, csv, report (ekspor), useDraft
 ├── types/        database.types (enum = CHECK Oracle), feature.types (DTO)
-├── stores/       useAuthStore (sesi), useUiStore (sidebar, toast)
+├── stores/       useAuthStore (sesi; persist hanya `admin`), useUiStore (sidebar, toast) — Zustand + immer
 ├── components/   atomic design (lihat di bawah)
 │   ├── atoms/      Button, Badge/StatusBadge, Logo, cn
 │   ├── molecules/  Form (Field, Input, Textarea, Select, Segmented, SearchInput), Card/KpiCard,
 │   │               Feedback (Skeleton, EmptyState, ErrorState, Toaster), Menu (RowMenu), RangeCalendar
 │   ├── organisms/  DataTable + Pagination, Overlay (Modal, Drawer)
 │   └── templates/  AppShell + PageHeader, nav
-├── routes/       router, ProtectedRoute, RoleGuard
+├── routes/       router (`react-router` v7, bukan `react-router-dom`), guards (ProtectedRoute, RoleGuard)
+├── test/         setup Vitest + `renderWithProviders`/`loginAs` (render.tsx)
 ├── auth/         login admin
 ├── billers/      daftar biller, form tambah/ubah, modal status (maintenance manual/terjadwal)
 ├── transactions/ Batch Analytics, Retry Queue + inspect drawer
@@ -68,6 +70,10 @@ src/
   satu kalimat langkah berikutnya. Pesan mentah BE tidak ditampilkan. Kode BE baru → tambah di map `COPY`.
 - **4 state per widget**: loading (`Skeleton`), empty (`EmptyState`), error (`ErrorState`), success.
 - **`cn()` tidak men-dedupe class Tailwind.** Jangan mengandalkan override class yang bertabrakan.
+- **Test**: Vitest + Testing Library (`npm test`; setup di `src/test/setup.ts`). Satu file `<Komponen>.test.tsx`
+  per komponen, di samping source. Pola AAA: tiap `it` diberi komentar `// Arrange`, `// Act`, `// Assert`.
+  Query lewat role/label (bukan class); interaksi pakai `userEvent`. Test halaman me-mock `*.api.ts` via `vi.mock`
+  (hook query tetap asli) dan render lewat `renderWithProviders` dari `src/test/render.tsx`.
 
 ## Komponen yang harus dipakai ulang
 
@@ -113,7 +119,7 @@ panggilan nyata. Health: `WASPADA` jika > 400 ms atau error ≥ 5%; `DEGRADED` j
 1. Tipe DTO di `src/types/feature.types.ts` (atau `<feature>.types.ts`).
 2. Fungsi di `<feature>.api.ts` (`getData`, `getPage`, `sendData` dari `lib/axios.ts`).
 3. Hook di `<feature>.queries.ts`; invalidasi key terkait setelah mutasi.
-4. Halaman baru: route di `src/routes/index.tsx` (bungkus `guarded(permission, …)`) + menu di `components/layout/nav.ts`.
+4. Halaman baru: route di `src/routes/index.tsx` (bungkus `guarded(permission, …)`) + menu di `components/templates/nav.ts`.
 
 ## Verifikasi sebelum selesai
 
@@ -130,12 +136,13 @@ cd ../hacktive-be-core && npx tsc --noEmit
   dashboard Fee-Based Income + ekspor. Portal nasabah tidak dibuat (lihat Ruang lingkup).
 - **Biometrik**: tidak ada WebAuthn/enrolment di web. `isBiometricVerified` hanya badge read-only
   ("Terverifikasi via wondr Mobile"). Login web = username/email + password, JWT `accessToken` 15 menit
-  + rotasi `refreshToken` (antrean silent refresh di `lib/axios.ts`).
+  + rotasi refresh token di cookie httpOnly (BE mendeteksi reuse). `accessToken` hanya di memori; 401 →
+  satu refresh bersama lalu request diulang; refresh gagal → `/login?expired=1` (`lib/axios.ts`).
 - **Desain**: 100% mengikuti Figma wondr by BNI (teal gelap/cerah, aksen oranye/coral, latar off-white,
   badge semantik `ACTIVE`, `PAUSED`, `MAINTENANCE`, `SUCCESS`, `FAILED`, `RETRY_QUEUE`). Responsif penuh:
   desktop = sidebar + tabel multi-kolom; HP = drawer + kartu pengganti tabel + kontrol ramah sentuh.
-- **Stack**: React + Vite, Tailwind v4 (`@tailwindcss/vite`, token di `@theme`), `lucide-react`,
-  `recharts`, Axios, TanStack Query, Zustand, Zod (validasi form sebelum request, termasuk uji live
+- **Stack**: React 19 + Vite, Tailwind v4 (`@tailwindcss/vite`, token di `@theme`), `lucide-react`,
+  `recharts`, Axios, TanStack Query, Zustand (`immer` + `persist`), `react-router` v7, Vitest + Testing Library, Zod (validasi form sebelum request, termasuk uji live
   `regexValidator` biller).
 - **Docker** (multi-arch `linux/amd64` + `linux/arm64`): `Dockerfile` multi-stage `node:20-alpine` →
   `nginx:alpine`, `VITE_API_BASE_URL` di-inject saat build; `docker/nginx/` berisi SPA fallback

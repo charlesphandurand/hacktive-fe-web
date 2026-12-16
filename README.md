@@ -149,8 +149,16 @@ Gagal konek? Pastikan container `healthy` (`docker ps`) dan port 1521 tidak dipa
 | `npm run dev` | Vite dev server (5173) |
 | `npm run build` | Typecheck + build ke `dist/` |
 | `npm run typecheck` / `npm run lint` | TypeScript / ESLint |
-| `npm test` | Self-check `money`, `pagination`, `csv` |
+| `npm test` | Vitest (komponen, halaman, store, `lib/axios` 401/refresh) + self-check `money`, `pagination`, `csv` |
+| `npm run test:watch` | Vitest mode watch |
 | `npm run stack` | Full stack lokal (lihat atas) |
+
+## Test
+
+- **Unit/komponen**: Vitest + Testing Library (jsdom). Satu file `<Komponen>.test.tsx` di samping source,
+  pola Arrange–Act–Assert. Jalankan `npm test`.
+- **E2E demo**: hasil Playwright (screenshot, video, ekspor CSV/XLS/PDF, log API) ada di [`docs/demo`](docs/demo).
+  Dipakai untuk dokumentasi tampilan, bukan pengganti test unit.
 
 ## Docker (linux/amd64 + linux/arm64)
 
