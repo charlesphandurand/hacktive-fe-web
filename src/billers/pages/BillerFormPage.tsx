@@ -32,15 +32,18 @@ const EMPTY: BillerFormInput = {
   status: 'ACTIVE',
 }
 
+// API money "2500.00" -> id-ID input "2500,00": normalizeMoneyInput reads "." as a thousands separator
+const toMoneyInput = (v: string) => v.replace('.', ',')
+
 function fromBiller(b: AdminBiller): BillerFormInput {
   return {
     billerCode: b.billerCode,
     displayName: b.displayName,
     category: b.category,
     billingNature: b.billingNature,
-    fixedAmount: b.fixedAmount,
-    bniFee: b.bniFee,
-    merchantFee: b.merchantFee,
+    fixedAmount: toMoneyInput(b.fixedAmount),
+    bniFee: toMoneyInput(b.bniFee),
+    merchantFee: toMoneyInput(b.merchantFee),
     regexValidator: b.regexValidator ?? '',
     endpointUrl: b.endpointUrl,
     logoUrl: b.logoUrl ?? '',
