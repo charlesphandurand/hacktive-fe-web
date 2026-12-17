@@ -95,7 +95,7 @@ const children = [
   return child
 })
 log('BE  http://localhost:3000/api/v1')
-log('FE  http://localhost:5173  (login: budi.ops / sari.biz / super.admin, sandi Password123!)')
+log('FE  http://localhost:5173  (login: budi.ops / sari.biz / super.admin)')
 
 const stop = () => {
   for (const c of children) {

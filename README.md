@@ -52,7 +52,7 @@ mengisi ulang data uji (`--bulk`), lalu menyalakan BE dan FE. Buka **http://loca
 
 ```bash
 docker run -d --name subsync-oracle-free-lite -p 1521:1521 \
-  -e ORACLE_PWD='ChangeMeOracleSys123!' -e TZ=Asia/Jakarta \
+  -e ORACLE_PWD="<ORACLE_PWD dari hacktive-be-core/.env>" -e TZ=Asia/Jakarta \
   -v subsync_oracle_data:/opt/oracle/oradata \
   --health-cmd /opt/oracle/checkDBStatus.sh --health-interval 20s --health-retries 15 \
   --restart unless-stopped \
@@ -88,7 +88,7 @@ npm ci
 npm run dev                       # http://localhost:5173
 ```
 
-## Akun login (password semua `Password123!`)
+## Akun login (password: lihat seed `hacktive-be-core` / tanya tim)
 
 | Username | Peran | Akses |
 | --- | --- | --- |
@@ -118,16 +118,15 @@ npm run dev                       # http://localhost:5173
    | Port | `1521` |
    | Database | `FREEPDB1`, pilih **Service Name** (bukan SID) |
    | Authentication | Database Native |
-   | Username / Password | `SUBSYNC` / `ChangeMeSubSync123!` |
+   | Username / Password | `ORACLE_USER` / `ORACLE_PASSWORD` dari `hacktive-be-core/.env` |
 
 3. Klik **Test Connection**. Jika diminta, izinkan DBeaver mengunduh driver Oracle (ojdbc).
 4. **Finish**. Tabel ada di schema **SUBSYNC** (`BILLERS`, `MANDATES`, `TRANSACTIONS`, …).
 
-Akses DBA (mis. melihat semua user): username `SYS`, password `ChangeMeOracleSys123!`, Role
+Akses DBA (mis. melihat semua user): username `SYS`, password = `ORACLE_PWD` di `.env` BE, Role
 **SYSDBA**, service name tetap `FREEPDB1`.
 
-Kredensial di atas adalah default dev dari `hacktive-be-core/.env.example`. Jika `.env` Anda berbeda,
-pakai nilai `ORACLE_USER`, `ORACLE_PASSWORD`, `ORACLE_CONNECT_STRING`, dan `ORACLE_PWD` (password SYS) di sana. Jangan pakai kredensial ini di server sungguhan.
+Nilainya ada di `hacktive-be-core/.env` (contoh di `.env.example`): `ORACLE_USER`, `ORACLE_PASSWORD`, `ORACLE_CONNECT_STRING`, dan `ORACLE_PWD` (password SYS). Jangan pakai kredensial ini di server sungguhan.
 
 Gagal konek? Pastikan container `healthy` (`docker ps`) dan port 1521 tidak dipakai proses lain.
 
@@ -152,6 +151,7 @@ Gagal konek? Pastikan container `healthy` (`docker ps`) dan port 1521 tidak dipa
 | `npm test` | Vitest (komponen, halaman, store, `lib/axios` 401/refresh) + self-check `money`, `pagination`, `csv` |
 | `npm run test:watch` | Vitest mode watch |
 | `npm run stack` | Full stack lokal (lihat atas) |
+| `npm run audit` | Cek kesiapan demo ALP 4 dimensi (`scripts/mvp-audit.mjs`) |
 
 ## Test
 
@@ -172,6 +172,46 @@ docker buildx build --platform linux/amd64,linux/arm64 \
   --build-arg VITE_API_BASE_URL=https://api.example.com/api/v1 \
   -t <registry>/subsync-fe-web:latest --push .
 ```
+
+## Kesiapan ALP (Rubrik Final Showcase)
+
+`npm run audit` menjalankan cek 4 dimensi (SPA rewrite `vercel.json`, atomic design, `.env.example` tanpa
+rahasia, `mvp-manifest.json`). Penilaian mandiri 15 aspek rubrik (fokus FE web; **Nilai = Bobot × Skor / 4**):
+
+| No | Aspek | Bobot | Skor | Bukti di repo / yang masih perlu |
+| --- | --- | --- | --- | --- |
+| 1.1 | Validasi pengguna | 6 | 1 | Hanya ringkasan PRD di `CLAUDE.md`. **P0**: persona, keluhan, user journey di slide |
+| 1.2 | Cakupan MVP | 4 | 1 | Ruang lingkup 4 menu. **P0**: backlog, DoD, PIC, risiko + mitigasi |
+| 2.1 | Arsitektur | 7 | 3 | `LoginPage` → `auth.queries` → `lib/axios.ts` (Bearer) → BE `auth.route` → Oracle → `useAuthStore` |
+| 2.2 | Integritas Oracle | 7 | 2 | Enum FE = `CHECK` Oracle, uang via `lib/money.ts`. **P1**: demo SELECT + data invalid di DBeaver |
+| 2.3 | CRUD + dok API | 8 | 3 | Biller GET/POST/PATCH/DELETE (soft delete) di `billers.api.ts`; Postman di repo BE |
+| 2.4 | JWT, peran, validasi | 8 | 4 | 401 → satu refresh bersama (`lib/axios.ts`), 403 `RoleGuard` + `PERMISSIONS`, 400 Zod + `describeError`; token hanya di memori |
+| 3.1 | React Web | 8 | 3 | Reload refetch dari API, `ErrorState` + `requestId`. **P1**: legend `NaN%` saat total 0, polling Insiden gagal = halaman error |
+| 3.2 | React Native | 8 | – | Repo mobile |
+| 4.1 | Konsistensi data | 10 | 2 | Satu `VITE_API_BASE_URL`, tanpa mock di `src/`. **P1**: demo web ↔ mobile |
+| 4.2 | Uji + perbaikan bug | 8 | 3 | 256 test Vitest, E2E `docs/demo`, commit `fix(billers)` dari temuan test. **P2**: tabel matriks uji |
+| 4.3 | Deployment | 6 | 3 | Docker multi-stage + nginx + healthcheck, `.env` di-ignore. **P1**: URL demo publik |
+| 5.1 | Kode & repo | 6 | 3 | Atomic design + folder per fitur, Conventional Commits |
+| 5.2 | Verifikasi kode AI | 4 | 3 | Usulan AI lolos typecheck/lint/test dulu; contoh ditolak: `pool: vmThreads` (test gagal) |
+| 5.3 | Pitch & demo | 6 | – | Saat presentasi |
+| 5.4 | Tanya jawab | 4 | – | Saat presentasi |
+
+Total **54,25 / 82** poin yang bisa dinilai dari repo ini (±67,75/100 jika 3.2, 5.3, 5.4 dapat skor 3).
+
+**Demo (±7 menit):** masalah & manfaat → arsitektur → login `sari.biz`, tambah biller, reload → login
+`budi.ops`, maintenance terjadwal, Retry Now → skenario gagal (password salah, regex salah, menu terlarang)
+→ data sama di web, mobile, DBeaver → `npm test` + `docker compose up`.
+
+**Pertanyaan juri yang perlu siap dijawab:**
+
+| Pertanyaan | Jawaban dari kode |
+| --- | --- |
+| Kenapa uang berupa string? | Hindari error floating point; `lib/money.ts` desimal tepat 2 angka |
+| Biller dihapus, riwayatnya? | Soft delete ke `INACTIVE`, transaksi tetap ada |
+| Token disimpan di mana? | `accessToken` di memori, refresh token di cookie httpOnly |
+| Token habis saat 5 request jalan? | Satu refresh bersama, semua request diulang; gagal → `/login?expired=1` |
+| Buka URL di luar peran? | `RoleGuard` di FE + 403 dari BE |
+| Error CORS? | Port FE harus ada di `ALLOWED_ORIGINS` BE; cookie butuh `withCredentials` |
 
 ## Masalah umum
 
