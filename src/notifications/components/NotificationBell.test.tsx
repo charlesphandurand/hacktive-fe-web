@@ -41,7 +41,7 @@ describe('NotificationBell', () => {
 
     // Assert
     expect(bell).toHaveTextContent('2')
-    expect(notificationsApi.inbox).toHaveBeenCalledWith(8)
+    expect(notificationsApi.inbox).toHaveBeenCalledWith(8, expect.any(AbortSignal))
   })
 
   it('menampilkan 99+ bila belum dibaca lebih dari 99', async () => {

@@ -11,7 +11,7 @@ export interface BillerStatusPayload {
 }
 
 export const billersApi = {
-  list: (q: BillerListQuery) => getPage<AdminBiller>('/admin/billers', q),
+  list: (q: BillerListQuery, signal?: AbortSignal) => getPage<AdminBiller>('/admin/billers', q, signal),
   create: (body: BillerUpsertPayload) => sendData<AdminBiller>('post', '/admin/billers', body),
   update: (id: number, body: Partial<BillerUpsertPayload>) => sendData<AdminBiller>('put', `/admin/billers/${id}`, body),
   setStatus: (id: number, body: BillerStatusPayload) => sendData<AdminBiller>('patch', `/admin/billers/${id}/status`, body),

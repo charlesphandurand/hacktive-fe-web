@@ -65,15 +65,15 @@ http.interceptors.response.use(
   },
 )
 
-/** Unwraps the success envelope `data`. */
-export async function getData<T>(url: string, params?: object): Promise<T> {
-  const res = await http.get<ApiSuccess<T>>(url, { params })
+/** Unwraps the success envelope `data`. `signal` = TanStack Query abort (unmount / key change) so stale responses never land. */
+export async function getData<T>(url: string, params?: object, signal?: AbortSignal): Promise<T> {
+  const res = await http.get<ApiSuccess<T>>(url, { params, signal })
   return res.data.data
 }
 
 /** Unwraps a paginated envelope into { items, meta }. */
-export async function getPage<T>(url: string, params?: object) {
-  const res = await http.get<ApiSuccess<T[]>>(url, { params })
+export async function getPage<T>(url: string, params?: object, signal?: AbortSignal) {
+  const res = await http.get<ApiSuccess<T[]>>(url, { params, signal })
   return {
     items: res.data.data,
     meta: res.data.meta ?? { page: 1, limit: res.data.data.length, total: res.data.data.length, totalPages: 1 },

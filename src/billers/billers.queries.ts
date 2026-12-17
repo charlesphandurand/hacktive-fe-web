@@ -12,7 +12,7 @@ export const billerKeys = {
 
 export function useBillers(q: BillerListQuery) {
   // Polled so status changes from other admins / the reactivation cron show up without a reload.
-  return useQuery({ queryKey: billerKeys.list(q), queryFn: () => billersApi.list(q), placeholderData: keepPreviousData, refetchInterval: 30_000 })
+  return useQuery({ queryKey: billerKeys.list(q), queryFn: ({ signal }) => billersApi.list(q, signal), placeholderData: keepPreviousData, refetchInterval: 30_000 })
 }
 
 /**
@@ -23,9 +23,9 @@ export function useBillerById(id: number | null) {
   return useQuery({
     queryKey: [...billerKeys.all, 'by-id', id],
     enabled: id !== null,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       for (let page = 1; ; page++) {
-        const res = await billersApi.list({ page, limit: 100 })
+        const res = await billersApi.list({ page, limit: 100 }, signal)
         const found = res.items.find((b) => b.billerId === id)
         if (found) return found
         if (page >= res.meta.totalPages) throw new Error('Biller tidak ditemukan')

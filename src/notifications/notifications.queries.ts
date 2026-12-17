@@ -5,7 +5,7 @@ const key = ['notifications', 'admin'] as const
 
 /** Navbar inbox: newest 8 + unread count, polled every 30 s. */
 export function useAdminInbox() {
-  return useQuery({ queryKey: key, queryFn: () => notificationsApi.inbox(8), refetchInterval: 30_000 })
+  return useQuery({ queryKey: key, queryFn: ({ signal }) => notificationsApi.inbox(8, signal), refetchInterval: 30_000 })
 }
 
 export function useMarkRead() {

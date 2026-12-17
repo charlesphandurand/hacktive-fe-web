@@ -23,7 +23,7 @@ export interface CreateAdminUserPayload {
 }
 
 export const adminUsersApi = {
-  list: (q: AdminUserListQuery) => getPage<AdminUserRow>('/admin/users', q),
+  list: (q: AdminUserListQuery, signal?: AbortSignal) => getPage<AdminUserRow>('/admin/users', q, signal),
   create: (body: CreateAdminUserPayload) => sendData<AdminUserRow>('post', '/admin/users', body),
   update: (id: number, body: { fullName?: string; role?: AdminRole; status?: AdminStatus }) => sendData<AdminUserRow>('patch', `/admin/users/${id}`, body),
   updateMe: (body: { fullName?: string; email?: string }) => sendData<AdminUserRow>('patch', '/admin/users/me', body),

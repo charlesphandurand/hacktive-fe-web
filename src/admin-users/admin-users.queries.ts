@@ -8,7 +8,7 @@ export const adminUserKeys = {
 }
 
 export function useAdminUsers(q: AdminUserListQuery) {
-  return useQuery({ queryKey: adminUserKeys.list(q), queryFn: () => adminUsersApi.list(q), placeholderData: keepPreviousData })
+  return useQuery({ queryKey: adminUserKeys.list(q), queryFn: ({ signal }) => adminUsersApi.list(q, signal), placeholderData: keepPreviousData })
 }
 
 export function useCreateAdminUser() {

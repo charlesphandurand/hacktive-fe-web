@@ -149,7 +149,7 @@ describe('RetryQueuePage', () => {
     await userEvent.click(screen.getByRole('radio', { name: 'Timeout biller · 1' }))
 
     // Assert
-    await waitFor(() => expect(api.retryQueue).toHaveBeenLastCalledWith({ page: 1, limit: 10, status: 'RETRY_QUEUE', reason: 'TIMEOUT', billerId: undefined, search: undefined }))
+    await waitFor(() => expect(api.retryQueue).toHaveBeenLastCalledWith({ page: 1, limit: 10, status: 'RETRY_QUEUE', reason: 'TIMEOUT', billerId: undefined, search: undefined }, expect.any(AbortSignal)))
   })
 
   it('mengirim kata kunci pencarian ke API', async () => {
@@ -161,7 +161,7 @@ describe('RetryQueuePage', () => {
     await userEvent.type(screen.getByRole('searchbox', { name: 'Cari transaksi' }), 'andi')
 
     // Assert
-    await waitFor(() => expect(api.retryQueue).toHaveBeenLastCalledWith(expect.objectContaining({ search: 'andi', page: 1 })))
+    await waitFor(() => expect(api.retryQueue).toHaveBeenLastCalledWith(expect.objectContaining({ search: 'andi', page: 1 }), expect.any(AbortSignal)))
   })
 
   it('memfilter berdasarkan biller lewat dropdown', async () => {
@@ -174,7 +174,7 @@ describe('RetryQueuePage', () => {
     await userEvent.click(screen.getByRole('option', { name: 'PLN · 1' }))
 
     // Assert
-    await waitFor(() => expect(api.retryQueue).toHaveBeenLastCalledWith(expect.objectContaining({ billerId: 2 })))
+    await waitFor(() => expect(api.retryQueue).toHaveBeenLastCalledWith(expect.objectContaining({ billerId: 2 }), expect.any(AbortSignal)))
   })
 
   it('menampilkan pesan khusus saat filter tidak menemukan transaksi', async () => {
@@ -186,7 +186,7 @@ describe('RetryQueuePage', () => {
 
     // Assert
     expect(await screen.findByText('Tidak ada transaksi yang cocok')).toBeInTheDocument()
-    expect(api.retryQueue).toHaveBeenCalledWith(expect.objectContaining({ billerId: 2 }))
+    expect(api.retryQueue).toHaveBeenCalledWith(expect.objectContaining({ billerId: 2 }), expect.any(AbortSignal))
   })
 
   it('hanya menampilkan Retry Now untuk transaksi yang bisa di-retry', async () => {

@@ -174,7 +174,7 @@ describe('BillersPage', () => {
     await userEvent.click(screen.getByRole('option', { name: 'Nonaktif' }))
 
     // Assert
-    await waitFor(() => expect(billersApi.list).toHaveBeenCalledWith(expect.objectContaining({ page: 1, limit: 10, status: 'INACTIVE' })))
+    await waitFor(() => expect(billersApi.list).toHaveBeenCalledWith(expect.objectContaining({ page: 1, limit: 10, status: 'INACTIVE' }), expect.any(AbortSignal)))
   })
 
   it('RBAC ADMIN_OPS: tombol tambah + ubah/hapus disembunyikan, ubah status tersedia', async () => {

@@ -20,8 +20,8 @@ export function useMe() {
   return useQuery({
     queryKey: authKeys.me,
     enabled,
-    queryFn: async () => {
-      const me = await authApi.me()
+    queryFn: async ({ signal }) => {
+      const me = await authApi.me(signal)
       if (me.actorType === 'ADMIN') setAdmin(me.admin)
       return me
     },

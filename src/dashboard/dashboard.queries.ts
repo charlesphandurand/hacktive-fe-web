@@ -13,17 +13,17 @@ export const dashboardKeys = {
 }
 
 export function useOverview(q: OverviewQuery, enabled = true) {
-  return useQuery({ queryKey: dashboardKeys.overview(q), queryFn: () => dashboardApi.overview(q), placeholderData: keepPreviousData, refetchInterval: LIVE_MS.overview, enabled })
+  return useQuery({ queryKey: dashboardKeys.overview(q), queryFn: ({ signal }) => dashboardApi.overview(q, signal), placeholderData: keepPreviousData, refetchInterval: LIVE_MS.overview, enabled })
 }
 
 export function useBillerHealth(enabled = true) {
-  return useQuery({ queryKey: dashboardKeys.health, queryFn: dashboardApi.billerHealth, refetchInterval: LIVE_MS.health, enabled })
+  return useQuery({ queryKey: dashboardKeys.health, queryFn: ({ signal }) => dashboardApi.billerHealth(signal), refetchInterval: LIVE_MS.health, enabled })
 }
 
 export function useIncident(billerId: number | null) {
   return useQuery({
     queryKey: dashboardKeys.incident(billerId ?? 0),
-    queryFn: () => dashboardApi.incident(billerId!),
+    queryFn: ({ signal }) => dashboardApi.incident(billerId!, signal),
     enabled: billerId !== null,
     placeholderData: keepPreviousData,
     refetchInterval: LIVE_MS.health,

@@ -143,7 +143,7 @@ describe('IncidentPage', () => {
 
     // Assert
     expect(headline).toBeInTheDocument()
-    expect(dash.incident).toHaveBeenCalledWith(1)
+    expect(dash.incident).toHaveBeenCalledWith(1, expect.any(AbortSignal))
     expect(screen.getByText('504 Gateway Timeout')).toBeInTheDocument()
     expect(screen.getByText(/1 jam 30 menit/)).toBeInTheDocument()
     expect(screen.getByText('Timeout pertama')).toBeInTheDocument()
@@ -197,7 +197,7 @@ describe('IncidentPage', () => {
 
     // Assert
     expect(await screen.findByRole('heading', { name: 'PLN melambat' })).toBeInTheDocument()
-    expect(dash.incident).toHaveBeenCalledWith(2)
+    expect(dash.incident).toHaveBeenCalledWith(2, expect.any(AbortSignal))
   })
 
   it('berpindah biller lewat daftar status', async () => {
@@ -210,7 +210,7 @@ describe('IncidentPage', () => {
 
     // Assert
     expect(await screen.findByRole('heading', { name: 'PLN melambat' })).toBeInTheDocument()
-    expect(dash.incident).toHaveBeenLastCalledWith(2)
+    expect(dash.incident).toHaveBeenLastCalledWith(2, expect.any(AbortSignal))
   })
 
   it('ADMIN_OPS memproses Retry Queue lewat Switch to Retry', async () => {

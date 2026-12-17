@@ -9,11 +9,11 @@ export const txKeys = {
 }
 
 export function useRetryQueue(q: RetryQueueQuery, enabled = true) {
-  return useQuery({ queryKey: txKeys.retryQueue(q), queryFn: () => transactionsApi.retryQueue(q), placeholderData: keepPreviousData, enabled, refetchInterval: LIVE_MS.overview })
+  return useQuery({ queryKey: txKeys.retryQueue(q), queryFn: ({ signal }) => transactionsApi.retryQueue(q, signal), placeholderData: keepPreviousData, enabled, refetchInterval: LIVE_MS.overview })
 }
 
 export function useRetryQueueSummary(enabled = true) {
-  return useQuery({ queryKey: txKeys.summary, queryFn: transactionsApi.retryQueueSummary, enabled, refetchInterval: LIVE_MS.overview })
+  return useQuery({ queryKey: txKeys.summary, queryFn: ({ signal }) => transactionsApi.retryQueueSummary(signal), enabled, refetchInterval: LIVE_MS.overview })
 }
 
 function useInvalidateOps() {

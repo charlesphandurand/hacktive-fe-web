@@ -128,7 +128,7 @@ describe('BatchPage', () => {
     renderWithProviders(<BatchPage />)
 
     // Assert
-    await waitFor(() => expect(overview).toHaveBeenCalledWith({ fromDate: '2026-12-16', toDate: '2026-12-16', category: undefined }))
+    await waitFor(() => expect(overview).toHaveBeenCalledWith({ fromDate: '2026-12-16', toDate: '2026-12-16', category: undefined }, expect.any(AbortSignal)))
   })
 
   it('mengganti periode ke 7 hari', async () => {
@@ -141,7 +141,7 @@ describe('BatchPage', () => {
     await userEvent.click(screen.getByRole('radio', { name: '7 Hari' }))
 
     // Assert
-    await waitFor(() => expect(overview).toHaveBeenLastCalledWith({ fromDate: '2026-12-10', toDate: '2026-12-16', category: undefined }))
+    await waitFor(() => expect(overview).toHaveBeenLastCalledWith({ fromDate: '2026-12-10', toDate: '2026-12-16', category: undefined }, expect.any(AbortSignal)))
     expect(screen.getByRole('radio', { name: '7 Hari' })).toHaveAttribute('aria-checked', 'true')
   })
 
@@ -156,7 +156,7 @@ describe('BatchPage', () => {
     await userEvent.click(screen.getByRole('option', { name: 'Utilitas' }))
 
     // Assert
-    await waitFor(() => expect(overview).toHaveBeenLastCalledWith({ fromDate: '2026-12-16', toDate: '2026-12-16', category: 'UTILITIES' }))
+    await waitFor(() => expect(overview).toHaveBeenLastCalledWith({ fromDate: '2026-12-16', toDate: '2026-12-16', category: 'UTILITIES' }, expect.any(AbortSignal)))
   })
 
   it('membuka popover rentang tanggal dari tab Rentang', async () => {
