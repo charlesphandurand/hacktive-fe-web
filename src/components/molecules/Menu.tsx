@@ -30,16 +30,13 @@ export function RowMenu({ label, items, trigger, disabled }: { label: string; it
     const onDown = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setPos(null)
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setPos(null)
     const onMove = () => place()
-    document.addEventListener('mousedown', onDown)
-    document.addEventListener('keydown', onKey)
-    window.addEventListener('scroll', onMove, true)
-    window.addEventListener('resize', onMove)
-    return () => {
-      document.removeEventListener('mousedown', onDown)
-      document.removeEventListener('keydown', onKey)
-      window.removeEventListener('scroll', onMove, true)
-      window.removeEventListener('resize', onMove)
-    }
+    const ac = new AbortController() // one abort() detaches every listener registered with its signal
+    const { signal } = ac
+    document.addEventListener('mousedown', onDown, { signal })
+    document.addEventListener('keydown', onKey, { signal })
+    window.addEventListener('scroll', onMove, { capture: true, signal })
+    window.addEventListener('resize', onMove, { signal })
+    return () => ac.abort()
   }, [open])
 
   const toggle = () => (open ? close() : place())

@@ -18,12 +18,10 @@ export function NotificationBell() {
     if (!open) return
     const onDown = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false)
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
-    document.addEventListener('mousedown', onDown)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('mousedown', onDown)
-      document.removeEventListener('keydown', onKey)
-    }
+    const ac = new AbortController() // one abort() detaches every listener registered with its signal
+    document.addEventListener('mousedown', onDown, { signal: ac.signal })
+    document.addEventListener('keydown', onKey, { signal: ac.signal })
+    return () => ac.abort()
   }, [open])
 
   return (

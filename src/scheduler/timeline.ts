@@ -76,17 +76,17 @@ export function buildBatchTimeline(status: SchedulerStatus, maintenance: AdminBi
   const reactState: StepState = status.cronEnabled ? 'live' : 'off'
   const reactDetail = !scheduled.length
     ? status.cronEnabled
-      ? 'Aktif · tidak ada biller dengan jadwal aktif kembali'
+      ? 'Tidak ada biller yang menunggu reaktivasi'
       : 'Cron mati · tidak ada biller terjadwal'
     : status.cronEnabled
-      ? `${formatNumber(scheduled.length)} biller terjadwal · berikutnya ${scheduled[0].displayName}, ${formatDateTimeWIB(scheduled[0].reactivateAt)}`
-      : `Cron mati · ${formatNumber(scheduled.length)} biller terjadwal tidak akan aktif otomatis`
+      ? `${formatNumber(scheduled.length)} biller menunggu · berikutnya ${scheduled[0].displayName}, ${formatDateTimeWIB(scheduled[0].reactivateAt)}`
+      : `Cron mati · ${formatNumber(scheduled.length)} biller tidak akan aktif otomatis`
 
   const steps: TimelineStep[] = [
     { key: 'reminders', title: '05:00 · Scheduler notifikasi', state: remState, detail: reminderDetail },
     { key: 'debits', title: '05:15 · Batch autodebet', state: debState, detail: debitDetail },
     { key: 'settlement', title: 'Rekonsiliasi & settlement', state: settleState, detail: settleDetail },
-    { key: 'reactivate', title: 'Tiap menit · Aktif kembali terjadwal', state: reactState, detail: reactDetail },
+    { key: 'reactivate', title: 'Reaktivasi otomatis · cek tiap 1 menit', state: reactState, detail: reactDetail },
   ]
   return {
     steps,

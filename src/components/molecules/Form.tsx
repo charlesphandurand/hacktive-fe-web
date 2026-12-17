@@ -88,8 +88,9 @@ export function Select<V extends string>({ value, onChange, options, placeholder
     const onDown = (e: MouseEvent) => {
       if (!rootRef.current?.contains(e.target as Node)) setOpen(false)
     }
-    document.addEventListener('mousedown', onDown)
-    return () => document.removeEventListener('mousedown', onDown)
+    const ac = new AbortController() // one abort() detaches every listener registered with its signal
+    document.addEventListener('mousedown', onDown, { signal: ac.signal })
+    return () => ac.abort()
   }, [open])
 
   const openList = () => {

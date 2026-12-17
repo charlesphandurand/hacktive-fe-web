@@ -6,10 +6,11 @@ function useEscape(open: boolean, onClose: () => void) {
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    document.addEventListener('keydown', onKey)
+    const ac = new AbortController() // one abort() detaches every listener registered with its signal
+    document.addEventListener('keydown', onKey, { signal: ac.signal })
     document.body.style.overflow = 'hidden'
     return () => {
-      document.removeEventListener('keydown', onKey)
+      ac.abort()
       document.body.style.overflow = ''
     }
   }, [open, onClose])

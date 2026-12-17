@@ -100,7 +100,7 @@ describe('buildBatchTimeline', () => {
 
     // Assert
     expect(t.steps.map((x) => x.state)).toEqual(['off', 'off', 'off', 'off'])
-    expect(t.steps[3].detail).toContain('1 biller terjadwal tidak akan aktif otomatis')
+    expect(t.steps[3].detail).toContain('1 biller tidak akan aktif otomatis')
   })
 
   it('cron aktif: menampilkan biller terjadwal terdekat', () => {
@@ -112,6 +112,6 @@ describe('buildBatchTimeline', () => {
     const t = buildBatchTimeline(status(), [later, sooner], at('2026-12-17T08:00:00'))
 
     // Assert
-    expect(t.steps[3].detail).toContain('2 biller terjadwal · berikutnya PLN')
+    expect(t.steps[3].detail).toContain('2 biller menunggu · berikutnya PLN')
   })
 })

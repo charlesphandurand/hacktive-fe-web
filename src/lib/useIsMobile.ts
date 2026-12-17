@@ -7,9 +7,9 @@ const mql = () => window.matchMedia(MOBILE_QUERY)
 export function useIsMobile(): boolean {
   return useSyncExternalStore(
     (cb) => {
-      const m = mql()
-      m.addEventListener('change', cb)
-      return () => m.removeEventListener('change', cb)
+      const ac = new AbortController()
+      mql().addEventListener('change', cb, { signal: ac.signal })
+      return () => ac.abort()
     },
     () => mql().matches,
   )

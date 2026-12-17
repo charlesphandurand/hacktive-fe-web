@@ -123,12 +123,10 @@ function RangePopover({ value, onApply, onClose }: { value: Range; onApply: (r: 
   useEffect(() => {
     const onDown = (e: MouseEvent) => !ref.current?.parentElement?.contains(e.target as Node) && onClose()
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    document.addEventListener('mousedown', onDown)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('mousedown', onDown)
-      document.removeEventListener('keydown', onKey)
-    }
+    const ac = new AbortController() // one abort() detaches every listener registered with its signal
+    document.addEventListener('mousedown', onDown, { signal: ac.signal })
+    document.addEventListener('keydown', onKey, { signal: ac.signal })
+    return () => ac.abort()
   }, [onClose])
 
   return (
