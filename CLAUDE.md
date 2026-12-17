@@ -69,6 +69,9 @@ src/
 - **Error**: teks untuk user dibuat oleh `describeError()` (`src/lib/errors.ts`): judul singkat +
   satu kalimat langkah berikutnya. Pesan mentah BE tidak ditampilkan. Kode BE baru → tambah di map `COPY`.
 - **4 state per widget**: loading (`Skeleton`), empty (`EmptyState`), error (`ErrorState`), success.
+- **Abort**: GET lewat TanStack Query (`signal` diteruskan ke axios). Event listener di `useEffect` didaftarkan dengan
+  `{ signal }` dari `new AbortController()`, cleanup cukup `ac.abort()`. Mutasi tidak di-abort.
+- **Input uang**: `inputMode="decimal"` + buang karakter selain angka, `.`, `,` (bukan `type="number"` yang menerima `e`).
 - **`cn()` tidak men-dedupe class Tailwind.** Jangan mengandalkan override class yang bertabrakan.
 - **Test**: Vitest + Testing Library (`npm test`; setup di `src/test/setup.ts`). Satu file `<Komponen>.test.tsx`
   per komponen, di samping source. Pola AAA: tiap `it` diberi komentar `// Arrange`, `// Act`, `// Assert`.

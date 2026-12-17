@@ -49,6 +49,7 @@ const fillValidForm = async () => {
   await retype(/Fee BNI/, '2.500')
   await retype(/Fee merchant/, '1000,5')
   await userEvent.type(screen.getByLabelText(/Endpoint URL/), 'https://sim-biller.bni.local/disney/v1')
+  await userEvent.click(screen.getByRole('radio', { name: /Langsung tampil dan bisa didaftarkan nasabah/ }))
 }
 
 describe('BillerFormPage', () => {
@@ -272,5 +273,49 @@ describe('BillerFormPage', () => {
     // Assert
     await waitFor(() => expect(billersApi.update).toHaveBeenCalled())
     expect(billersApi.update).toHaveBeenCalledWith(1, expect.objectContaining({ fixedAmount: '54990.00', bniFee: '2500.00', merchantFee: '1000.00' }))
+  })
+
+  it('kelengkapan data: form baru belum tercentang, naik sesuai isian', async () => {
+    // Arrange
+    renderNew()
+    const bar = screen.getByRole('progressbar', { name: 'Kelengkapan data' })
+    const before = bar.getAttribute('aria-valuenow')
+    const tickedBefore = screen.queryAllByLabelText('Lengkap').length
+
+    // Act
+    await fillValidForm()
+
+    // Assert
+    expect(before).toBe('0')
+    expect(tickedBefore).toBe(0)
+    expect(bar).toHaveAttribute('aria-valuenow', '4')
+    expect(bar).toHaveAttribute('aria-valuemax', '4')
+    expect(screen.getByText('Regex validator (opsional)')).toBeInTheDocument()
+  })
+
+  it('input nominal hanya menerima angka dan pemisah (huruf dan "e" dibuang)', async () => {
+    // Arrange
+    renderNew()
+    const input = screen.getByLabelText(/Fee BNI/)
+
+    // Act
+    await userEvent.type(input, 'ab1e2.5x00,5')
+
+    // Assert
+    expect(input).toHaveValue('12.500,5')
+  })
+
+  it('status awal belum dipilih: ditolak sebelum request', async () => {
+    // Arrange
+    renderNew()
+    await userEvent.type(screen.getByLabelText(/Nama tampilan/), 'Disney+ Hotstar')
+    await userEvent.type(screen.getByLabelText(/Kode biller/), 'DISNEY')
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: 'Simpan Biller' }))
+
+    // Assert
+    expect(screen.getByText('Pilih status awal')).toBeInTheDocument()
+    expect(billersApi.create).not.toHaveBeenCalled()
   })
 })

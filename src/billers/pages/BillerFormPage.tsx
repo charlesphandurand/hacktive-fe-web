@@ -11,31 +11,34 @@ import { Field, Input, Segmented, Select } from '../../components/molecules/Form
 import { cn } from '../../components/atoms/cn'
 import { BILLER_CATEGORIES, CATEGORY_LABEL } from '../../lib/constants'
 import { fieldErrors, zodFieldErrors } from '../../lib/errors'
-import { addMoney, formatIDR, normalizeMoneyInput } from '../../lib/money'
+import { addMoney, formatIDR, normalizeMoneyInput, toDecimal } from '../../lib/money'
 import type { AdminBiller } from '../../types/database.types'
 import { useBillerById, useSaveBiller } from '../billers.queries'
 import { billerFormSchema, regexError, type BillerFormInput } from '../billers.schema'
 import { useDraft } from '../../lib/useDraft'
 import { BillerAvatar } from '../components/BillerAvatar'
 
-const EMPTY: BillerFormInput = {
+/** Form state: a new biller starts with no status chosen, so the checklist only ticks what the admin filled. */
+type FormState = Omit<BillerFormInput, 'status'> & { status: BillerFormInput['status'] | '' }
+
+const EMPTY: FormState = {
   billerCode: '',
   displayName: '',
   category: 'STREAMING',
   billingNature: 'FIXED',
-  fixedAmount: '0',
-  bniFee: '0',
-  merchantFee: '0',
+  fixedAmount: '',
+  bniFee: '',
+  merchantFee: '',
   regexValidator: '',
   endpointUrl: '',
   logoUrl: '',
-  status: 'ACTIVE',
+  status: '',
 }
 
 // API money "2500.00" -> id-ID input "2500,00": normalizeMoneyInput reads "." as a thousands separator
 const toMoneyInput = (v: string) => v.replace('.', ',')
 
-function fromBiller(b: AdminBiller): BillerFormInput {
+function fromBiller(b: AdminBiller): FormState {
   return {
     billerCode: b.billerCode,
     displayName: b.displayName,
@@ -70,7 +73,8 @@ function MoneyInput({ id, value, onChange, suffix, invalid }: { id: string; valu
   return (
     <div className="flex h-11 items-center rounded-xl bg-white ring-[1.5px] ring-inset ring-line focus-within:ring-teal aria-invalid:ring-brand" aria-invalid={invalid}>
       <span className="border-r border-line px-3 text-xs font-semibold text-muted">Rp</span>
-      <input id={id} inputMode="decimal" value={value} onChange={(e) => onChange(e.target.value)} className="h-full min-w-0 flex-1 bg-transparent px-3 text-sm font-semibold focus:outline-none" />
+      {/* Digits + id-ID separators only: blocks letters and the "e" exponent that type="number" would accept */}
+      <input id={id} inputMode="decimal" autoComplete="off" value={value} onChange={(e) => onChange(e.target.value.replace(/[^\d.,]/g, ''))} className="h-full min-w-0 flex-1 bg-transparent px-3 text-sm font-semibold focus:outline-none" />
       {suffix && <span className="pr-3 text-xs text-muted">{suffix}</span>}
     </div>
   )
@@ -88,11 +92,11 @@ export default function BillerFormPage() {
 function BillerForm({ existing }: { existing: AdminBiller | null }) {
   const navigate = useNavigate()
   // New biller = draft kept across navigation; edits always start from server data.
-  const [form, setForm, clearDraft] = useDraft<BillerFormInput>(existing ? null : 'biller-form:new', () => (existing ? fromBiller(existing) : EMPTY))
+  const [form, setForm, clearDraft] = useDraft<FormState>(existing ? null : 'biller-form:new', () => (existing ? fromBiller(existing) : EMPTY))
   const [clientErrors, setErrors] = useState<Record<string, string>>({})
   const [regexSample, setRegexSample] = useState('')
   const save = useSaveBiller()
-  const set = <K extends keyof BillerFormInput>(k: K, v: BillerFormInput[K]) => setForm((f) => ({ ...f, [k]: v }))
+  const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setForm((f) => ({ ...f, [k]: v }))
 
   // Backend Zod `details` override client errors for the same field
   const errors = { ...clientErrors, ...(save.error ? fieldErrors(save.error) : {}) }
@@ -110,17 +114,27 @@ function BillerForm({ existing }: { existing: AdminBiller | null }) {
   const merchant = normalizeMoneyInput(form.merchantFee) ?? '0'
   const fixed = normalizeMoneyInput(form.fixedAmount) ?? '0'
 
+  const filledMoney = (v: string) => v.trim() !== '' && normalizeMoneyInput(v) !== null
+  // Ticks only on what the admin actually filled; optional regex counts once it is typed.
   const checklist = [
-    { label: 'Informasi biller', ok: form.displayName.trim().length >= 2 && /^[A-Z0-9_]{3,30}$/.test(form.billerCode) },
-    { label: 'Endpoint Direct API', ok: /^https?:\/\/.+/i.test(form.endpointUrl) },
-    { label: 'Regex teruji', ok: !form.regexValidator || regexState.tone === 'success' },
-    { label: 'Skema fee', ok: normalizeMoneyInput(form.bniFee) !== null && normalizeMoneyInput(form.merchantFee) !== null },
-    ...(existing ? [] : [{ label: 'Status awal', ok: true }]),
+    {
+      label: 'Informasi biller',
+      ok:
+        form.displayName.trim().length >= 2 &&
+        /^[A-Z0-9_]{3,30}$/.test(form.billerCode) &&
+        (form.billingNature === 'DYNAMIC' || (filledMoney(form.fixedAmount) && toDecimal(fixed).gt(0))),
+    },
+    { label: 'Endpoint Direct API', ok: /^https?:\/\/.+/i.test(form.endpointUrl.trim()) },
+    ...(form.regexValidator ? [{ label: 'Regex teruji', ok: regexState.tone === 'success' }] : []),
+    { label: 'Skema fee', ok: filledMoney(form.bniFee) && filledMoney(form.merchantFee) },
+    ...(existing ? [] : [{ label: 'Status awal', ok: form.status !== '' }]),
   ]
+  const doneCount = checklist.filter((c) => c.ok).length
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    const parsed = billerFormSchema.safeParse(form)
+    // DYNAMIC has no fixed amount input; the API still expects "0.00".
+    const parsed = billerFormSchema.safeParse(form.billingNature === 'DYNAMIC' ? { ...form, fixedAmount: '0' } : form)
     if (!parsed.success) return setErrors(zodFieldErrors(parsed.error))
     setErrors({})
     const { status, ...body } = parsed.data
@@ -264,6 +278,7 @@ function BillerForm({ existing }: { existing: AdminBiller | null }) {
                 </button>
               ))}
             </div>
+            {errors.status && <p className="text-xs font-semibold text-brand-ink">{errors.status}</p>}
           </Section>
           )}
 
@@ -299,18 +314,35 @@ function BillerForm({ existing }: { existing: AdminBiller | null }) {
             </div>
           </Card>
           <Card className="p-5">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <h2 className="text-base font-bold">Kelengkapan data</h2>
-              <Badge tone={checklist.every((c) => c.ok) ? 'success' : 'brand'}>
-                {checklist.filter((c) => c.ok).length}/{checklist.length}
+              <Badge tone={doneCount === checklist.length ? 'success' : 'brand'}>
+                {doneCount}/{checklist.length}
               </Badge>
+            </div>
+            <div
+              role="progressbar"
+              aria-label="Kelengkapan data"
+              aria-valuemin={0}
+              aria-valuemax={checklist.length}
+              aria-valuenow={doneCount}
+              className="mt-3 h-1.5 overflow-hidden rounded-full bg-track"
+            >
+              <div className="h-full rounded-full bg-success transition-[width] duration-300" style={{ width: `${(doneCount / checklist.length) * 100}%` }} />
             </div>
             <ul className="mt-3 flex flex-col gap-2.5">
               {checklist.map((c) => (
-                <li key={c.label} className="flex items-center gap-2 text-sm font-semibold">
-                  {c.ok ? <CheckCircle2 className="size-4 text-success" /> : <XCircle className="size-4 text-brand-ink" />} {c.label}
+                <li key={c.label} className="flex items-start gap-2 text-sm font-semibold">
+                  {c.ok ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" aria-label="Lengkap" /> : <XCircle className="mt-0.5 size-4 shrink-0 text-brand-ink" aria-label="Belum lengkap" />}
+                  <span className="min-w-0">{c.label}</span>
                 </li>
               ))}
+              {!form.regexValidator && (
+                <li className="flex items-start gap-2 text-sm font-semibold text-muted">
+                  <Circle className="mt-0.5 size-4 shrink-0 text-subtle" aria-hidden />
+                  <span className="min-w-0">Regex validator (opsional)</span>
+                </li>
+              )}
             </ul>
           </Card>
           <p className="rounded-2xl bg-lime/40 p-4 text-xs text-ink-2">

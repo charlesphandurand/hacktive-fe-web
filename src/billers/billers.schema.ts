@@ -55,7 +55,7 @@ export const billerFormSchema = z
       .trim()
       .transform((v) => (v === '' ? null : v))
       .pipe(httpUrl.nullable()),
-    status: z.enum(['ACTIVE', 'MAINTENANCE']),
+    status: z.enum(['ACTIVE', 'MAINTENANCE'], { error: 'Pilih status awal' }),
   })
   // BE: 400 FIXED_AMOUNT_REQUIRED (billers.service.ts) / BILLERS.md §5.2
   .refine((v) => v.billingNature !== 'FIXED' || toDecimal(v.fixedAmount).gt(0), { message: 'Nominal tetap wajib > 0 untuk biller Fixed', path: ['fixedAmount'] })

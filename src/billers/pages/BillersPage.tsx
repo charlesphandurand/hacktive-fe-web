@@ -40,7 +40,7 @@ const STEP_UI: Record<StepState, { label: string; text: string; icon: ReactNode 
   pending: { label: 'Menunggu', text: 'text-muted', icon: <Circle className="size-[18px] text-muted" /> },
   late: { label: 'Terlambat', text: 'text-warning', icon: <TriangleAlert className="size-[18px] text-warning" /> },
   off: { label: 'Cron mati', text: 'text-muted', icon: <CircleSlash className="size-[18px] text-muted" /> },
-  live: { label: 'Aktif', text: 'text-success', icon: <Activity className="size-[18px] text-success" /> },
+  live: { label: 'Memantau', text: 'text-success', icon: <Activity className="size-[18px] text-success" /> },
 }
 
 function BatchTimelineCard() {
@@ -102,9 +102,10 @@ function BatchTimelineCard() {
                     {i < t.steps.length - 1 && <span aria-hidden className="absolute top-6 -bottom-3 left-[8.5px] w-px bg-track" />}
                     <span className="mt-px shrink-0">{ui.icon}</span>
                     <span className="min-w-0 flex-1">
-                      <span className="flex flex-wrap items-baseline justify-between gap-x-2">
-                        <span className="text-[13px] font-bold">{s.title}</span>
-                        <span className={cn('text-[11px] font-bold', ui.text)}>{ui.label}</span>
+                      {/* Label pinned top-right (never wraps); the title wraps instead, so every row lines up the same */}
+                      <span className="flex items-start justify-between gap-2">
+                        <span className="min-w-0 text-[13px] leading-snug font-bold break-words">{s.title}</span>
+                        <span className={cn('mt-0.5 shrink-0 text-[11px] font-bold whitespace-nowrap', ui.text)}>{ui.label}</span>
                       </span>
                       <span className="block text-[11.5px] font-medium break-words text-muted">{s.detail}</span>
                     </span>
