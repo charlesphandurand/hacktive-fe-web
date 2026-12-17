@@ -64,8 +64,16 @@ export function formatMonthLabel(month: string): string {
 }
 
 /** Today's business date in WIB as YYYY-MM-DD. */
-export function todayWIB(): string {
-  return isoDateFmt.format(new Date())
+export function todayWIB(now: Date = new Date()): string {
+  return isoDateFmt.format(now)
+}
+
+const hmFmt = new Intl.DateTimeFormat('en-GB', { timeZone: WIB_TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+
+/** Minutes since 00:00 WIB (05:15 -> 315), for comparing against cron schedules. */
+export function minutesOfDayWIB(now: Date = new Date()): number {
+  const [h, m] = hmFmt.format(now).split(':').map(Number)
+  return h * 60 + m
 }
 
 /** Shift a YYYY-MM-DD calendar date by n days (pure calendar math, no TZ drift). */

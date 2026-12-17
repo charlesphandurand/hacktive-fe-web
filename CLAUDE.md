@@ -42,7 +42,7 @@ src/
 ├── billers/      daftar biller, form tambah/ubah, modal status (maintenance manual/terjadwal)
 ├── transactions/ Batch Analytics, Retry Queue + inspect drawer
 ├── dashboard/    API /admin/dashboard/*, halaman Insiden Biller, HealthBits
-├── scheduler/    status job (dipakai timeline biller)
+├── scheduler/    status job + `timeline.ts` (status tahap kartu "Pengiriman batch harian" per tanggal WIB)
 ├── notifications/ API inbox admin + NotificationBell (navbar)
 └── admin-users/  profil sendiri + kelola admin (SUPER_ADMIN)
 ```
@@ -92,8 +92,9 @@ src/
 ## Data real-time
 
 Tidak ada tombol "Muat ulang". Data diperbarui lewat `refetchInterval`:
-overview 15 dtk, biller-health 10 dtk, retry queue + billers 30 dtk, scheduler 30 dtk
-(`LIVE_MS` di `dashboard.queries.ts`). Mutasi meng-invalidasi key terkait + `dashboardKeys.all`.
+overview + retry queue 15 dtk, biller-health + insiden 10 dtk, billers + notifikasi 30 dtk, scheduler 30 dtk
+(5 dtk selama ada job berjalan / `activeLocks`; `LIVE_MS` di `dashboard.queries.ts`). Semua GET meneruskan
+`signal` TanStack Query ke axios (request basi dibatalkan saat unmount / ganti key). Mutasi meng-invalidasi key terkait + `dashboardKeys.all`.
 
 ## Fitur backend yang dipakai FE (dibuat di sesi ini, belum di-commit di repo BE)
 

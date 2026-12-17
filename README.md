@@ -11,7 +11,8 @@ dengan REST API [`../hacktive-be-core`](../hacktive-be-core) (`/api/v1`). Khusus
 | **Retry Queue** | Transaksi gagal per alasan (timeout, saldo, referensi), retry satuan/massal, inspect |
 | **Insiden Biller** | Biller bermasalah: latensi, dampak antrean, log kejadian, hold batch |
 
-Aturan kode dan ringkasan PRD untuk kontributor/AI ada di [`CLAUDE.md`](CLAUDE.md).
+Aturan kode dan ringkasan PRD untuk kontributor/AI ada di [`CLAUDE.md`](CLAUDE.md). Sequence diagram alur FE
+(7 tab) ada di [`sequence-diagram.drawio`](sequence-diagram.drawio); buka di app.diagrams.net atau ekstensi Draw.io VS Code.
 
 ## Prasyarat
 
@@ -189,7 +190,7 @@ rahasia, `mvp-manifest.json`). Penilaian mandiri 15 aspek rubrik (fokus FE web; 
 | 3.1 | React Web | 8 | 3 | Reload refetch dari API, `ErrorState` + `requestId`. **P1**: legend `NaN%` saat total 0, polling Insiden gagal = halaman error |
 | 3.2 | React Native | 8 | – | Repo mobile |
 | 4.1 | Konsistensi data | 10 | 2 | Satu `VITE_API_BASE_URL`, tanpa mock di `src/`. **P1**: demo web ↔ mobile |
-| 4.2 | Uji + perbaikan bug | 8 | 3 | 256 test Vitest, E2E `docs/demo`, commit `fix(billers)` dari temuan test. **P2**: tabel matriks uji |
+| 4.2 | Uji + perbaikan bug | 8 | 3 | 263 test Vitest, E2E `docs/demo`, commit `fix(billers)` dari temuan test. **P2**: tabel matriks uji |
 | 4.3 | Deployment | 6 | 3 | Docker multi-stage + nginx + healthcheck, `.env` di-ignore. **P1**: URL demo publik |
 | 5.1 | Kode & repo | 6 | 3 | Atomic design + folder per fitur, Conventional Commits |
 | 5.2 | Verifikasi kode AI | 4 | 3 | Usulan AI lolos typecheck/lint/test dulu; contoh ditolak: `pool: vmThreads` (test gagal) |

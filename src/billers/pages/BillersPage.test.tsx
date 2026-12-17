@@ -259,4 +259,17 @@ describe('BillersPage', () => {
     expect(vi.mocked(billersApi.remove).mock.calls[0][0]).toBe(1)
     expect(screen.getByText('Netflix dihapus')).toBeInTheDocument()
   })
+  it('kartu batch harian: job berjalan tampil badge "Sedang berjalan" dan progres', async () => {
+    // Arrange
+    vi.mocked(schedulerApi.status).mockResolvedValue({ cronEnabled: true, timezone: 'Asia/Jakarta', activeLocks: ['DAILY_REMINDERS'], lastRuns: { DAILY_REMINDERS: null, DAILY_AUTO_DEBIT: null } })
+
+    // Act
+    renderPage()
+
+    // Assert
+    const bar = await screen.findByRole('progressbar', { name: 'Progres batch harian' })
+    expect(bar).toHaveAttribute('aria-valuenow', '0')
+    expect(screen.getByText('Sedang berjalan')).toBeInTheDocument()
+    expect(screen.getByText('Sedang mengirim pengingat tagihan…')).toBeInTheDocument()
+  })
 })

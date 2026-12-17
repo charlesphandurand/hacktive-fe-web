@@ -1,5 +1,5 @@
-import { Ban, CheckCircle2, Circle, CircleCheck, Pencil, Plus, Power, Trash2, Wrench } from 'lucide-react'
-import { useState } from 'react'
+import { Activity, Ban, CheckCircle2, Circle, CircleCheck, CircleSlash, Loader2, Pencil, Plus, Power, Trash2, TriangleAlert, Wrench } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { PageHeader } from '../../components/templates/AppShell'
 import { Badge, StatusBadge } from '../../components/atoms/Badge'
@@ -16,11 +16,12 @@ import { LIVE_MS, useBillerHealth } from '../../dashboard/dashboard.queries'
 import type { BillerHealth } from '../../dashboard/dashboard.types'
 import { recoverySummary } from '../../dashboard/health'
 import { BILLER_CATEGORIES, BILLER_STATUSES, can, CATEGORY_LABEL } from '../../lib/constants'
-import { formatDateTimeWIB, formatTimeWIB } from '../../lib/date'
-import { formatIDRCompact, formatNumber, formatPercent } from '../../lib/money'
+import { formatDateTimeWIB } from '../../lib/date'
+import { formatNumber, formatPercent } from '../../lib/money'
 import { defaultPageSize } from '../../lib/pagination'
 import { useDraft } from '../../lib/useDraft'
 import { useSchedulerStatus } from '../../scheduler/scheduler.queries'
+import { buildBatchTimeline, type StepState } from '../../scheduler/timeline'
 import { useAuthStore } from '../../stores/useAuthStore'
 import { toastSuccess } from '../../stores/useUiStore'
 import type { AdminBiller, BillerCategory, BillerStatus } from '../../types/database.types'
@@ -33,43 +34,87 @@ const STATUS_LABEL: Record<BillerStatus, string> = { ACTIVE: 'Aktif', MAINTENANC
 type Row = AdminBiller & { health?: BillerHealth }
 
 /** Right column card 1: today's cron runs (Figma "Pengiriman batch harian"). */
-function BatchTimeline() {
+const STEP_UI: Record<StepState, { label: string; text: string; icon: ReactNode }> = {
+  done: { label: 'Selesai', text: 'text-success', icon: <CheckCircle2 className="size-[18px] fill-success text-white" /> },
+  running: { label: 'Berjalan', text: 'text-ink-2', icon: <Loader2 className="size-[18px] animate-spin text-ink-2" /> },
+  pending: { label: 'Menunggu', text: 'text-muted', icon: <Circle className="size-[18px] text-muted" /> },
+  late: { label: 'Terlambat', text: 'text-warning', icon: <TriangleAlert className="size-[18px] text-warning" /> },
+  off: { label: 'Cron mati', text: 'text-muted', icon: <CircleSlash className="size-[18px] text-muted" /> },
+  live: { label: 'Aktif', text: 'text-success', icon: <Activity className="size-[18px] text-success" /> },
+}
+
+function BatchTimelineCard() {
   const role = useAuthStore((s) => s.admin?.role)
   const status = useSchedulerStatus(can(role, 'scheduler:view'))
-  const reminders = status.data?.lastRuns.DAILY_REMINDERS
-  const debits = status.data?.lastRuns.DAILY_AUTO_DEBIT
-  const items = [
-    {
-      done: !!reminders,
-      title: '05:00 · Scheduler notifikasi',
-      detail: reminders ? `${formatNumber(reminders.notificationsSent)} push terkirim · ${formatNumber(reminders.skippedSilentMode)} silent` : 'Menunggu jadwal berikutnya',
-    },
-    {
-      done: !!debits,
-      title: '05:15 · Batch autodebet',
-      detail: debits ? `${formatNumber(debits.eligibleMandates)} tagihan · selesai ${formatTimeWIB(debits.executedAt)} WIB` : 'Menunggu jadwal berikutnya',
-    },
-    {
-      done: !!debits,
-      title: 'Rekonsiliasi & settlement',
-      detail: debits ? `${formatIDRCompact(debits.totalVolumeSettled)} diselesaikan ke biller` : 'Setelah batch autodebet selesai',
-    },
-    { done: false, title: 'Tiap menit · Aktif kembali terjadwal', detail: 'Cron mengaktifkan biller maintenance yang jadwalnya tiba' },
-  ]
+  const maintenance = useBillers({ page: 1, limit: 50, status: 'MAINTENANCE' }) // same key as MaintenanceList: no extra request
+  // "Now" = last sync time: pure during render, re-renders on every poll, so "Terlambat" lags the clock by ≤ 30 s.
+  const now = new Date(status.dataUpdatedAt)
+  const t = status.data && buildBatchTimeline(status.data, maintenance.data?.items ?? [], now)
+  const header = !status.data ? null : t?.running ? (
+    <Badge tone="info" dot>Sedang berjalan</Badge>
+  ) : (
+    <Badge tone={status.data.cronEnabled ? 'success' : 'neutral'} dot>{status.data.cronEnabled ? 'Cron aktif' : 'Cron mati'}</Badge>
+  )
   return (
     <Card>
-      <CardHeader title="Pengiriman batch harian" action={<Badge tone={status.data?.cronEnabled ? 'success' : 'neutral'} dot>{status.data?.cronEnabled ? 'Cron aktif' : 'Cron mati'}</Badge>} />
-      <ol className="flex flex-col gap-3.5 px-5 pb-5">
-        {items.map((it) => (
-          <li key={it.title} className="flex gap-3">
-            {it.done ? <CheckCircle2 className="mt-px size-[18px] shrink-0 fill-success text-white" /> : <Circle className="mt-px size-[18px] shrink-0" />}
-            <span className="min-w-0">
-              <span className="block text-[13px] font-bold">{it.title}</span>
-              <span className="block text-[11.5px] font-medium text-muted">{it.detail}</span>
-            </span>
-          </li>
-        ))}
-      </ol>
+      <CardHeader title="Pengiriman batch harian" action={header} />
+      <div className="px-5 pb-5">
+        {status.isPending && status.fetchStatus !== 'idle' && (
+          <div className="flex flex-col gap-3" aria-busy>
+            <Skeleton className="h-2 w-full" />
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+          </div>
+        )}
+        {status.isError && (
+          <p role="alert" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold text-danger">
+            Status scheduler gagal dimuat.
+            <button type="button" className="font-bold text-brand-ink underline" onClick={() => status.refetch()}>
+              Coba Lagi
+            </button>
+          </p>
+        )}
+        {t && (
+          <>
+            <div className="mb-4">
+              <div className="flex items-center justify-between gap-2 text-[11.5px] font-semibold text-muted">
+                <span>Progres hari ini</span>
+                <span className="text-ink-2">
+                  {t.done}/{t.total} tahap
+                </span>
+              </div>
+              <div
+                role="progressbar"
+                aria-label="Progres batch harian"
+                aria-valuemin={0}
+                aria-valuemax={t.total}
+                aria-valuenow={t.done}
+                className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-track"
+              >
+                <div className="h-full rounded-full bg-success transition-[width] duration-500" style={{ width: `${(t.done / t.total) * 100}%` }} />
+              </div>
+            </div>
+            <ol className="flex flex-col gap-3.5">
+              {t.steps.map((s, i) => {
+                const ui = STEP_UI[s.state]
+                return (
+                  <li key={s.key} className="relative flex gap-3">
+                    {i < t.steps.length - 1 && <span aria-hidden className="absolute top-6 -bottom-3 left-[8.5px] w-px bg-track" />}
+                    <span className="mt-px shrink-0">{ui.icon}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex flex-wrap items-baseline justify-between gap-x-2">
+                        <span className="text-[13px] font-bold">{s.title}</span>
+                        <span className={cn('text-[11px] font-bold', ui.text)}>{ui.label}</span>
+                      </span>
+                      <span className="block text-[11.5px] font-medium break-words text-muted">{s.detail}</span>
+                    </span>
+                  </li>
+                )
+              })}
+            </ol>
+          </>
+        )}
+      </div>
     </Card>
   )
 }
@@ -335,7 +380,7 @@ export default function BillersPage() {
           )}
         </div>
         <div className="grid min-w-0 grid-cols-1 items-start gap-5 md:grid-cols-2 2xl:grid-cols-1">
-          <BatchTimeline />
+          <BatchTimelineCard />
           <MaintenanceList />
         </div>
       </div>
