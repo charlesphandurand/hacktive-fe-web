@@ -12,7 +12,7 @@ dengan REST API [`../hacktive-be-core`](../hacktive-be-core) (`/api/v1`). Khusus
 | **Insiden Biller** | Biller bermasalah: latensi, dampak antrean, log kejadian, hold batch |
 
 Aturan kode dan ringkasan PRD untuk kontributor/AI ada di [`CLAUDE.md`](CLAUDE.md). Sequence diagram alur FE
-(7 tab) ada di [`sequence-diagram.drawio`](sequence-diagram.drawio); buka di app.diagrams.net atau ekstensi Draw.io VS Code.
+(7 tab) ada di [`docs/demo/sequence-diagram.drawio`](docs/demo/sequence-diagram.drawio); buka di app.diagrams.net atau ekstensi Draw.io VS Code.
 
 ## Prasyarat
 
