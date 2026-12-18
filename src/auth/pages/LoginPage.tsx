@@ -40,7 +40,7 @@ export default function LoginPage() {
   const idField = 'username'
 
   return (
-    <div className="flex min-h-full">
+    <main className="flex min-h-full">
       {/* Left hero (desktop) */}
       <section className="relative hidden w-1/2 flex-col overflow-hidden bg-teal-soft p-12 lg:flex">
         <div className="pointer-events-none absolute -top-24 -right-24 size-80 rounded-full bg-teal/30" />
@@ -113,7 +113,7 @@ export default function LoginPage() {
                 aria-invalid={Boolean(errors.password)}
                 className="h-12 w-full rounded-xl pr-11 pl-10 text-sm font-medium ring-[1.5px] ring-inset ring-line focus:ring-teal focus:outline-none aria-invalid:ring-brand"
               />
-              <button type="button" onClick={() => setShowPw((v) => !v)} aria-label={showPw ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'} className="absolute top-1/2 right-3 -translate-y-1/2 text-subtle hover:text-ink">
+              <button type="button" onClick={() => setShowPw((v) => !v)} aria-label={showPw ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'} className="absolute top-1/2 right-2 -translate-y-1/2 p-1 text-subtle hover:text-ink">
                 {showPw ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
               </button>
             </span>
@@ -137,11 +137,11 @@ export default function LoginPage() {
               <Info className="size-4 shrink-0" />
               <span>Menu yang tampil menyesuaikan peran akun Anda (Operasional, Bisnis, atau Super Admin).</span>
             </p>
-          <p className="flex items-center justify-center gap-1.5 text-[11px] text-subtle">
+          <p className="flex items-center justify-center gap-1.5 text-[11px] text-muted">
             <Clock className="size-3.5" /> Sesi berakhir otomatis setelah 15 menit tidak aktif
           </p>
         </form>
       </section>
-    </div>
+    </main>
   )
 }

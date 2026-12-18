@@ -185,10 +185,10 @@ export function AppShell() {
             <NotificationBell />
             <div className="border-l border-line pl-2 sm:pl-4">
               <RowMenu
-                label="Menu akun"
+                label={`Menu akun ${name} ${handle}`}
                 trigger={
                   <>
-                    <span className="-mx-3.5 flex size-8 items-center sm:mr-0 justify-center rounded-full bg-teal text-xs font-extrabold">{initials(name)}</span>
+                    <span aria-hidden="true" className="-mx-3.5 flex size-8 items-center sm:mr-0 justify-center rounded-full bg-teal text-xs font-extrabold">{initials(name)}</span>
                     <span className="hidden flex-col text-left sm:flex">
                       <span className="text-[13px] leading-4 font-bold">{name}</span>
                       <span className="text-[11px] leading-3 font-semibold text-muted">{handle}</span>

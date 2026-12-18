@@ -166,7 +166,7 @@ describe('AppShell', () => {
     sessionStorage.setItem('draft:billers', '{}')
     const user = userEvent.setup()
     renderShell()
-    await user.click(screen.getByRole('button', { name: 'Menu akun' }))
+    await user.click(screen.getByRole('button', { name: /Menu akun/ }))
     await user.click(screen.getByRole('menuitem', { name: 'Keluar' }))
     const dialog = screen.getByRole('dialog', { name: 'Keluar?' })
 
@@ -187,7 +187,7 @@ describe('AppShell', () => {
     vi.mocked(authApi.logout).mockRejectedValue(new Error('offline'))
     const user = userEvent.setup()
     renderShell()
-    await user.click(screen.getByRole('button', { name: 'Menu akun' }))
+    await user.click(screen.getByRole('button', { name: /Menu akun/ }))
     await user.click(screen.getByRole('menuitem', { name: 'Keluar' }))
 
     // Act
@@ -203,7 +203,7 @@ describe('AppShell', () => {
     loginAs('ADMIN_OPS')
     const user = userEvent.setup()
     renderShell()
-    await user.click(screen.getByRole('button', { name: 'Menu akun' }))
+    await user.click(screen.getByRole('button', { name: /Menu akun/ }))
     await user.click(screen.getByRole('menuitem', { name: 'Keluar' }))
 
     // Act
