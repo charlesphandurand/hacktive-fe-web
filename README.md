@@ -210,7 +210,7 @@ Total **54,25 / 82** poin yang bisa dinilai dari repo ini (±67,75/100 jika 3.2,
 | Kenapa uang berupa string? | Hindari error floating point; `lib/money.ts` desimal tepat 2 angka |
 | Biller dihapus, riwayatnya? | Soft delete ke `INACTIVE`, transaksi tetap ada |
 | Token disimpan di mana? | `accessToken` di memori, refresh token di cookie httpOnly |
-| Token habis saat 5 request jalan? | Satu refresh bersama, semua request diulang; gagal → `/login?expired=1` |
+| Token habis saat 5 request jalan? | Satu refresh bersama, semua request diulang; refresh ditolak 401/403 → `/login?expired=1` (429/5xx tidak logout) |
 | Buka URL di luar peran? | `RoleGuard` di FE + 403 dari BE |
 | Error CORS? | Port FE harus ada di `ALLOWED_ORIGINS` BE; cookie butuh `withCredentials` |
 

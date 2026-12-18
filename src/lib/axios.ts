@@ -22,12 +22,31 @@ function sharedRefresh(): Promise<string> {
   return refreshPromise
 }
 
+/** Only 401/403 from /auth/refresh means the session is gone. 429, 5xx and network errors are transient: keep the session. */
+function isSessionDead(err: unknown): boolean {
+  const status = axios.isAxiosError(err) ? err.response?.status : undefined
+  return status === 401 || status === 403
+}
+
+function endSession(): void {
+  useAuthStore.getState().clear()
+  if (!window.location.pathname.startsWith('/login')) window.location.assign('/login?expired=1')
+}
+
 // Request: attach Bearer token. After a reload the access token (memory only) is gone:
 // refresh from the cookie first so the first requests do not all bounce with 401.
 http.interceptors.request.use(async (config) => {
   const { accessToken, admin } = useAuthStore.getState()
   const isAuthCall = AUTH_PATHS.some((p) => config.url?.includes(p))
-  const token = accessToken ?? (admin && !isAuthCall ? await sharedRefresh().catch(() => null) : null)
+  let token = accessToken
+  if (!token && admin && !isAuthCall) {
+    try {
+      token = await sharedRefresh()
+    } catch (err) {
+      if (isSessionDead(err)) endSession()
+      throw err // request is not sent; the widget shows the refresh error (e.g. 429) instead of a fake 401
+    }
+  }
   if (token) config.headers.Authorization = `Bearer ${token}`
   return config
 })
@@ -56,9 +75,9 @@ http.interceptors.response.use(
         const token = await sharedRefresh()
         original.headers.Authorization = `Bearer ${token}`
         return http(original)
-      } catch {
-        useAuthStore.getState().clear()
-        if (!window.location.pathname.startsWith('/login')) window.location.assign('/login?expired=1')
+      } catch (refreshErr) {
+        if (!isSessionDead(refreshErr)) return Promise.reject(toApiError(refreshErr))
+        endSession()
       }
     }
     return Promise.reject(toApiError(error))

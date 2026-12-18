@@ -141,7 +141,7 @@ cd ../hacktive-be-core && npx tsc --noEmit
 - **Biometrik**: tidak ada WebAuthn/enrolment di web. `isBiometricVerified` hanya badge read-only
   ("Terverifikasi via wondr Mobile"). Login web = username/email + password, JWT `accessToken` 15 menit
   + rotasi refresh token di cookie httpOnly (BE mendeteksi reuse). `accessToken` hanya di memori; 401 →
-  satu refresh bersama lalu request diulang; refresh gagal → `/login?expired=1` (`lib/axios.ts`).
+  satu refresh bersama lalu request diulang; refresh ditolak 401/403 → `/login?expired=1`, 429/5xx/jaringan → sesi tetap + `ErrorState` (`lib/axios.ts`).
 - **Desain**: 100% mengikuti Figma wondr by BNI (teal gelap/cerah, aksen oranye/coral, latar off-white,
   badge semantik `ACTIVE`, `PAUSED`, `MAINTENANCE`, `SUCCESS`, `FAILED`, `RETRY_QUEUE`). Responsif penuh:
   desktop = sidebar + tabel multi-kolom; HP = drawer + kartu pengganti tabel + kontrol ramah sentuh.

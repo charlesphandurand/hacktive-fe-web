@@ -75,11 +75,11 @@ describe('http (axios instance)', () => {
     expect(refresh).toHaveBeenCalledOnce()
   })
 
-  it('refresh gagal: sesi dihapus, redirect ke /login?expired=1, error dilempar', async () => {
+  it('refresh ditolak 401: sesi dihapus, redirect ke /login?expired=1, error dilempar', async () => {
     // Arrange
     useAuthStore.setState({ accessToken: 'expired', admin })
     http.defaults.adapter = serverAccepting('never')
-    vi.spyOn(axios, 'post').mockRejectedValue(new Error('refresh revoked'))
+    vi.spyOn(axios, 'post').mockRejectedValue(fail({ headers: {} } as InternalAxiosRequestConfig, 401, 'TOKEN_NOT_FOUND'))
     const assign = vi.fn()
     vi.spyOn(window, 'location', 'get').mockReturnValue({ ...window.location, pathname: '/admin/batch', assign })
 
@@ -90,6 +90,41 @@ describe('http (axios instance)', () => {
     await expect(result).rejects.toBeInstanceOf(ApiError)
     expect(useAuthStore.getState()).toMatchObject({ accessToken: null, admin: null })
     expect(assign).toHaveBeenCalledWith('/login?expired=1')
+  })
+
+  it('refresh kena 429 setelah 401: sesi tetap, tidak redirect, error 429 dilempar', async () => {
+    // Arrange
+    useAuthStore.setState({ accessToken: 'expired', admin })
+    http.defaults.adapter = serverAccepting('never')
+    vi.spyOn(axios, 'post').mockRejectedValue(fail({ headers: {} } as InternalAxiosRequestConfig, 429, 'TOO_MANY_REQUESTS'))
+    const assign = vi.fn()
+    vi.spyOn(window, 'location', 'get').mockReturnValue({ ...window.location, pathname: '/admin/batch', assign })
+
+    // Act
+    const result = getData('/admin/billers')
+
+    // Assert
+    await expect(result).rejects.toMatchObject({ status: 429 })
+    expect(useAuthStore.getState().admin).toEqual(admin)
+    expect(assign).not.toHaveBeenCalled()
+  })
+
+  it('reload lalu refresh kena 429: sesi tetap dan request tidak dikirim tanpa token', async () => {
+    // Arrange
+    useAuthStore.setState({ accessToken: null, admin })
+    http.defaults.adapter = serverAccepting('fresh')
+    vi.spyOn(axios, 'post').mockRejectedValue(fail({ headers: {} } as InternalAxiosRequestConfig, 429, 'TOO_MANY_REQUESTS'))
+    const assign = vi.fn()
+    vi.spyOn(window, 'location', 'get').mockReturnValue({ ...window.location, pathname: '/admin/batch', assign })
+
+    // Act
+    const result = getData('/admin/billers')
+
+    // Assert
+    await expect(result).rejects.toMatchObject({ status: 429 })
+    expect(seen).toEqual([])
+    expect(useAuthStore.getState().admin).toEqual(admin)
+    expect(assign).not.toHaveBeenCalled()
   })
 
   it('reload (token hilang dari memori): refresh dari cookie sebelum request pertama', async () => {
