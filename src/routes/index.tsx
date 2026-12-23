@@ -1,8 +1,8 @@
 import { lazy, Suspense, type ReactNode } from 'react'
-import { createBrowserRouter, Navigate } from 'react-router'
+import { createBrowserRouter, Navigate, useRouteError } from 'react-router'
 import { AppShell } from '../components/templates/AppShell'
 import { homePath } from '../components/templates/nav'
-import { SkeletonBlock } from '../components/molecules/Feedback'
+import { ErrorState, SkeletonBlock } from '../components/molecules/Feedback'
 import type { Permission } from '../lib/constants'
 import { useAuthStore } from '../stores/useAuthStore'
 import { ProtectedRoute, RoleGuard } from './guards'
@@ -23,11 +23,17 @@ function HomeRedirect() {
   return <Navigate to={homePath(role)} replace />
 }
 
+// Crash or stale lazy chunk after redeploy: show the app error state instead of the router default
+function RouteError() {
+  return <ErrorState error={useRouteError()} onRetry={() => window.location.reload()} />
+}
+
 export const router = createBrowserRouter([
-  { path: '/login', element: page(<LoginPage />) },
+  { path: '/login', element: page(<LoginPage />), errorElement: <RouteError /> },
   {
     path: '/admin',
     element: <ProtectedRoute />,
+    errorElement: <RouteError />,
     children: [
       {
         element: <AppShell />,
@@ -45,5 +51,5 @@ export const router = createBrowserRouter([
       },
     ],
   },
-  { path: '*', element: <HomeRedirect /> },
+  { path: '*', element: <HomeRedirect />, errorElement: <RouteError /> },
 ])

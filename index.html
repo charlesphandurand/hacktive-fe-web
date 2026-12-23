@@ -7,7 +7,8 @@
     <meta name="description" content="wondr SubSync Ops Portal: pantau batch auto-debit, biller, retry queue, dan insiden." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" />
+    <!-- preload, not render-blocking: main.tsx switches it to a stylesheet (CSP forbids inline onload) -->
+    <link id="font-css" rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" />
     <title>wondr SubSync · Ops Portal</title>
   </head>
   <body>

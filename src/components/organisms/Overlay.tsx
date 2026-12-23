@@ -46,7 +46,7 @@ export function Modal({ open, onClose, title, subtitle, icon, footer, children, 
   useEscape(open, onClose)
   if (!open) return null
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 sm:items-center sm:p-6" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 sm:items-center sm:p-6" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div role="dialog" aria-modal="true" aria-label={title} className={cn('flex max-h-[92vh] w-full flex-col rounded-t-3xl bg-white shadow-pop sm:rounded-3xl', size === 'lg' ? 'sm:max-w-2xl' : 'sm:max-w-lg')}>
         <Header title={title} subtitle={subtitle} icon={icon} onClose={onClose} />
         <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
@@ -61,7 +61,7 @@ export function Drawer({ open, onClose, title, subtitle, icon, footer, children 
   useEscape(open, onClose)
   if (!open) return null
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-ink/50" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-50 flex justify-end bg-ink/50" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <aside role="dialog" aria-modal="true" aria-label={title} className="flex h-full w-full flex-col bg-white shadow-pop sm:max-w-xl">
         <Header title={title} subtitle={subtitle} icon={icon} onClose={onClose} />
         <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>

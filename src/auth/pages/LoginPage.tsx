@@ -100,11 +100,12 @@ export default function LoginPage() {
             {errors[idField] && <span className="font-semibold text-brand-ink">{errors[idField]}</span>}
           </label>
 
-          <label className="flex flex-col gap-1.5 text-xs font-bold">
-            Kata sandi
+          <div className="flex flex-col gap-1.5 text-xs font-bold">
+            <label htmlFor="password">Kata sandi</label>
             <span className="relative">
               <Lock className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-subtle" />
               <input
+                id="password"
                 name="password"
                 autoComplete="current-password"
                 type={showPw ? 'text' : 'password'}
@@ -118,7 +119,7 @@ export default function LoginPage() {
               </button>
             </span>
             {errors.password && <span className="font-semibold text-brand-ink">{errors.password}</span>}
-          </label>
+          </div>
 
           {params.get('expired') && !apiError && <p className="rounded-xl bg-warning-soft p-3 text-xs font-semibold text-warning">Sesi berakhir. Silakan masuk kembali.</p>}
           {apiError && (

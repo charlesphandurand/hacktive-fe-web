@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { formatMonthLabel, shiftDate, shiftMonth } from '../../lib/date'
 import { cn } from '../atoms/cn'
 
@@ -23,16 +23,16 @@ function monthGrid(month: string): string[] {
  * Clicking the month label switches to a month/year grid to jump without paging month by month.
  */
 export function RangeCalendar({ value, onChange, min = '0000-01-01', max = '9999-12-31', single }: { value: DateRange; onChange: (r: DateRange) => void; min?: string; max?: string; single?: boolean }) {
-  const [month, setMonth] = useState(value.toDate.slice(0, 7))
-  const [picking, setPicking] = useState(false)
+  const [month, setMonth] = useState(() => value.toDate.slice(0, 7))
+  const picking = useRef(false) // read only in pick(); no re-render needed
   const [months, setMonths] = useState(false)
   const year = month.slice(0, 4)
   const step = months ? 12 : 1
   const clamp = (m: string) => [[m, max.slice(0, 7)].sort()[0], min.slice(0, 7)].sort()[1]
   const pick = (day: string) => {
-    if (single || !picking) onChange({ fromDate: day, toDate: day })
+    if (single || !picking.current) onChange({ fromDate: day, toDate: day })
     else onChange(day < value.fromDate ? { fromDate: day, toDate: value.fromDate } : { fromDate: value.fromDate, toDate: day })
-    setPicking(!single && !picking)
+    picking.current = !single && !picking.current
   }
 
   return (

@@ -170,8 +170,8 @@ function InspectDrawer({ tx, onClose }: { tx: RetryQueueItem | null; onClose: ()
         <section>
           <p className="text-[13px] font-extrabold">Riwayat log sistem</p>
           <ol className="mt-2 flex flex-col gap-1.5">
-            {log.map((l, i) => (
-              <li key={i} className="flex items-start gap-3">
+            {log.map((l) => (
+              <li key={l.title} className="flex items-start gap-3">
                 <span className="w-[42px] shrink-0 pt-px font-mono text-[10.8px] leading-[16.5px] text-muted">{l.at ? formatTimeWIB(l.at) : '—'}</span>
                 <span className={cn('mt-1 size-2.5 shrink-0 rounded-full', l.dot)} />
                 <span className="min-w-0 text-[12.5px] leading-4 font-bold">
