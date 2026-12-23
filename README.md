@@ -11,8 +11,69 @@ dengan REST API [`../hacktive-be-core`](../hacktive-be-core) (`/api/v1`). Khusus
 | **Retry Queue** | Transaksi gagal per alasan (timeout, saldo, referensi), retry satuan/massal, inspect |
 | **Insiden Biller** | Biller bermasalah: latensi, dampak antrean, log kejadian, hold batch |
 
-Aturan kode dan ringkasan PRD untuk kontributor/AI ada di [`CLAUDE.md`](CLAUDE.md). Sequence diagram alur FE
+Aturan kode dan ringkasan PRD ada di [`CLAUDE.md`](CLAUDE.md). Sequence diagram alur FE
 (7 tab) ada di [`docs/demo/sequence-diagram.drawio`](docs/demo/sequence-diagram.drawio); buka di app.diagrams.net atau ekstensi Draw.io VS Code.
+
+Versi live: https://hacktive-fe-web.vercel.app
+
+## Struktur repo
+
+```text
+hacktive-fe-web/
+├── src/
+│   ├── main.tsx               entry: mount React, aktifkan stylesheet font
+│   ├── App.tsx                QueryClientProvider + RouterProvider + Toaster
+│   ├── index.css              token desain Tailwind v4 (@theme) dari Figma
+│   ├── lib/                   helper lintas fitur (tanpa UI)
+│   │   ├── axios.ts           instance API: Bearer token, 1x silent refresh saat 401, logout hanya saat refresh 401/403
+│   │   ├── query-client.ts    default TanStack Query (retry hanya 5xx/jaringan) + toast error mutasi global
+│   │   ├── constants.ts       PERMISSIONS per peran (sama dengan requireAdminRole di BE)
+│   │   ├── money.ts           hitung & format uang berbasis string 2 desimal (tanpa float)
+│   │   ├── date.ts            format tanggal WIB
+│   │   ├── errors.ts          describeError(): kode error BE → judul + langkah untuk user
+│   │   ├── pagination.ts      nomor halaman
+│   │   ├── csv.ts, report.ts  ekspor CSV / XLS / PDF (anti formula injection)
+│   │   ├── useDraft.ts        simpan filter & draft form di sessionStorage
+│   │   ├── useIsMobile.ts     deteksi lebar layar
+│   │   └── *.selfcheck.ts     self-check money, pagination, csv (dijalankan npm test)
+│   ├── types/                 tipe DTO & enum (= CHECK Oracle)
+│   ├── stores/                Zustand: useAuthStore (sesi), useUiStore (sidebar, toast)
+│   ├── routes/
+│   │   ├── index.tsx          daftar route, lazy load halaman, errorElement
+│   │   └── guards.tsx         ProtectedRoute (wajib login), RoleGuard (cek permission)
+│   ├── components/            komponen bersama, atomic design
+│   │   ├── atoms/             Button, Badge/StatusBadge, Logo, cn
+│   │   ├── molecules/         Form (Field, Input, Select, Segmented, SearchInput), Card/KpiCard,
+│   │   │                      Feedback (Skeleton, EmptyState, ErrorState, Toaster), Menu, RangeCalendar
+│   │   ├── organisms/         DataTable + pagination, Overlay (Modal, Drawer)
+│   │   └── templates/         AppShell (sidebar, header, sesi), nav.ts (4 menu)
+│   ├── auth/                  login admin (auth.api, auth.queries, auth.schema Zod, LoginPage)
+│   ├── billers/               daftar biller, form tambah/ubah, modal status maintenance (manual/terjadwal)
+│   ├── transactions/          BatchPage (Batch Analytics), RetryQueuePage (retry satuan/massal + inspect)
+│   ├── dashboard/             API dashboard, IncidentPage, HealthBits (badge latensi/settlement)
+│   ├── scheduler/             status job + timeline.ts (tahap kartu "Pengiriman batch harian")
+│   ├── notifications/         API inbox admin + NotificationBell di navbar
+│   ├── admin-users/           ProfilePage: profil sendiri, ganti password, kelola admin (SUPER_ADMIN)
+│   └── test/                  setup Vitest + renderWithProviders / loginAs
+├── docs/demo/                 sequence diagram, screenshot & video E2E, log API, contoh ekspor
+├── docker/nginx/default.conf  SPA fallback, gzip, cache aset statis
+├── scripts/
+│   ├── dev-stack.mjs          npm run stack: Oracle + DB + BE + FE sekaligus
+│   └── mvp-audit.mjs          npm run audit: cek vercel.json, struktur, .env.example, manifest
+├── public/                    favicon & ikon
+├── Dockerfile                 build multi-stage node:20-alpine → nginx:alpine
+├── docker-compose.yml         jalankan FE di port 3001
+├── vercel.json                SPA rewrite + header keamanan (CSP)
+└── CLAUDE.md                  aturan kode untuk kontributor/AI
+```
+
+Pola tiap folder fitur:
+
+- `<fitur>.api.ts`: panggilan HTTP saja.
+- `<fitur>.queries.ts`: hook TanStack Query (cache, polling, invalidasi setelah mutasi).
+- `pages/`: halaman yang mengambil data.
+- `components/`: tampilan murni tanpa fetch.
+- `*.test.tsx`: test di samping file yang dites.
 
 ## Prasyarat
 
@@ -152,7 +213,7 @@ Gagal konek? Pastikan container `healthy` (`docker ps`) dan port 1521 tidak dipa
 | `npm test` | Vitest (komponen, halaman, store, `lib/axios` 401/refresh) + self-check `money`, `pagination`, `csv` |
 | `npm run test:watch` | Vitest mode watch |
 | `npm run stack` | Full stack lokal (lihat atas) |
-| `npm run audit` | Cek kesiapan demo ALP 4 dimensi (`scripts/mvp-audit.mjs`) |
+| `npm run audit` | Cek `vercel.json`, struktur atomic design, `.env.example` tanpa rahasia, `mvp-manifest.json` |
 
 ## Test
 
@@ -173,46 +234,6 @@ docker buildx build --platform linux/amd64,linux/arm64 \
   --build-arg VITE_API_BASE_URL=https://api.example.com/api/v1 \
   -t <registry>/subsync-fe-web:latest --push .
 ```
-
-## Kesiapan ALP (Rubrik Final Showcase)
-
-`npm run audit` menjalankan cek 4 dimensi (SPA rewrite `vercel.json`, atomic design, `.env.example` tanpa
-rahasia, `mvp-manifest.json`). Penilaian mandiri 15 aspek rubrik (fokus FE web; **Nilai = Bobot × Skor / 4**):
-
-| No | Aspek | Bobot | Skor | Bukti di repo / yang masih perlu |
-| --- | --- | --- | --- | --- |
-| 1.1 | Validasi pengguna | 6 | 1 | Hanya ringkasan PRD di `CLAUDE.md`. **P0**: persona, keluhan, user journey di slide |
-| 1.2 | Cakupan MVP | 4 | 1 | Ruang lingkup 4 menu. **P0**: backlog, DoD, PIC, risiko + mitigasi |
-| 2.1 | Arsitektur | 7 | 3 | `LoginPage` → `auth.queries` → `lib/axios.ts` (Bearer) → BE `auth.route` → Oracle → `useAuthStore` |
-| 2.2 | Integritas Oracle | 7 | 2 | Enum FE = `CHECK` Oracle, uang via `lib/money.ts`. **P1**: demo SELECT + data invalid di DBeaver |
-| 2.3 | CRUD + dok API | 8 | 3 | Biller GET/POST/PATCH/DELETE (soft delete) di `billers.api.ts`; Postman di repo BE |
-| 2.4 | JWT, peran, validasi | 8 | 4 | 401 → satu refresh bersama (`lib/axios.ts`), 403 `RoleGuard` + `PERMISSIONS`, 400 Zod + `describeError`; token hanya di memori |
-| 3.1 | React Web | 8 | 3 | Reload refetch dari API, `ErrorState` + `requestId`. **P1**: legend `NaN%` saat total 0, polling Insiden gagal = halaman error |
-| 3.2 | React Native | 8 | – | Repo mobile |
-| 4.1 | Konsistensi data | 10 | 2 | Satu `VITE_API_BASE_URL`, tanpa mock di `src/`. **P1**: demo web ↔ mobile |
-| 4.2 | Uji + perbaikan bug | 8 | 3 | 266 test Vitest, E2E `docs/demo`, commit `fix(billers)` dari temuan test. **P2**: tabel matriks uji |
-| 4.3 | Deployment | 6 | 3 | Docker multi-stage + nginx + healthcheck, `.env` di-ignore. **P1**: URL demo publik |
-| 5.1 | Kode & repo | 6 | 3 | Atomic design + folder per fitur, Conventional Commits |
-| 5.2 | Verifikasi kode AI | 4 | 3 | Usulan AI lolos typecheck/lint/test dulu; contoh ditolak: `pool: vmThreads` (test gagal) |
-| 5.3 | Pitch & demo | 6 | – | Saat presentasi |
-| 5.4 | Tanya jawab | 4 | – | Saat presentasi |
-
-Total **54,25 / 82** poin yang bisa dinilai dari repo ini (±67,75/100 jika 3.2, 5.3, 5.4 dapat skor 3).
-
-**Demo (±7 menit):** masalah & manfaat → arsitektur → login `sari.biz`, tambah biller, reload → login
-`budi.ops`, maintenance terjadwal, Retry Now → skenario gagal (password salah, regex salah, menu terlarang)
-→ data sama di web, mobile, DBeaver → `npm test` + `docker compose up`.
-
-**Pertanyaan juri yang perlu siap dijawab:**
-
-| Pertanyaan | Jawaban dari kode |
-| --- | --- |
-| Kenapa uang berupa string? | Hindari error floating point; `lib/money.ts` desimal tepat 2 angka |
-| Biller dihapus, riwayatnya? | Soft delete ke `INACTIVE`, transaksi tetap ada |
-| Token disimpan di mana? | `accessToken` di memori, refresh token di cookie httpOnly |
-| Token habis saat 5 request jalan? | Satu refresh bersama, semua request diulang; refresh ditolak 401/403 → `/login?expired=1` (429/5xx tidak logout) |
-| Buka URL di luar peran? | `RoleGuard` di FE + 403 dari BE |
-| Error CORS? | Port FE harus ada di `ALLOWED_ORIGINS` BE; cookie butuh `withCredentials` |
 
 ## Masalah umum
 
