@@ -113,7 +113,7 @@ function StatusList({ health, selected, onSelect }: { health: BillerHealth[]; se
             aria-checked={f === filter}
             onClick={() => setFilter(f)}
             className={cn(
-              'h-7 rounded-full px-3 text-[12px] whitespace-nowrap transition-colors',
+              'h-7 grow rounded-full px-3 text-[12px] whitespace-nowrap transition-colors',
               f === filter ? 'bg-lime font-bold text-ink' : 'bg-white font-semibold text-ink-2 ring-1 ring-inset ring-line hover:bg-divider',
             )}
           >
