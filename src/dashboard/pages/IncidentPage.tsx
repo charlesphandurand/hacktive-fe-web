@@ -11,7 +11,6 @@ import { Button } from '../../components/atoms/Button'
 import { Card, CardHeader } from '../../components/molecules/Card'
 import { cn } from '../../components/atoms/cn'
 import { EmptyState, ErrorState, Skeleton } from '../../components/molecules/Feedback'
-import { Segmented } from '../../components/molecules/Form'
 import { can } from '../../lib/constants'
 import { formatTimeWIB } from '../../lib/date'
 import { formatIDR, formatIDRCompact, formatNumber, formatPercent } from '../../lib/money'
@@ -104,16 +103,26 @@ function StatusList({ health, selected, onSelect }: { health: BillerHealth[]; se
   return (
     <Card>
       <CardHeader title="Status biller" subtitle="Diperbarui tiap 10 detik" />
-      <div className="px-3 pb-2">
-        <Segmented
-          label="Filter status biller"
-          value={filter}
-          onChange={setFilter}
-          options={(Object.keys(FILTER_LABEL) as HealthFilter[]).map((f) => ({ value: f, label: `${FILTER_LABEL[f]} (${count(f)})` }))}
-        />
+      {/* Wrapping chips instead of Segmented: the 340px desktop column would force a horizontal scrollbar */}
+      <div role="radiogroup" aria-label="Filter status biller" className="flex flex-wrap gap-1.5 px-5 pb-3">
+        {(Object.keys(FILTER_LABEL) as HealthFilter[]).map((f) => (
+          <button
+            key={f}
+            type="button"
+            role="radio"
+            aria-checked={f === filter}
+            onClick={() => setFilter(f)}
+            className={cn(
+              'h-7 rounded-full px-3 text-[12px] whitespace-nowrap transition-colors',
+              f === filter ? 'bg-lime font-bold text-ink' : 'bg-white font-semibold text-ink-2 ring-1 ring-inset ring-line hover:bg-divider',
+            )}
+          >
+            {FILTER_LABEL[f]} ({count(f)})
+          </button>
+        ))}
       </div>
       {/* 5 rows (h-14 = 3.5rem each) + pb-3 visible; the rest scrolls inside the card */}
-      <ul className="flex max-h-[18.25rem] flex-col overflow-y-auto overscroll-contain px-3 pb-3">
+      <ul className="flex max-h-[18.25rem] flex-col overflow-y-auto overscroll-contain px-3 pb-3 [scrollbar-color:var(--color-line)_transparent] [scrollbar-width:thin]">
         {rows.length === 0 && filter !== 'ALL' && <li className="px-2 py-6 text-center text-[13px] font-medium text-muted">Tidak ada biller {FILTER_LABEL[filter]}.</li>}
         {rows.map((h) => (
           <li key={h.billerId}>
