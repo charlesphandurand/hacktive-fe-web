@@ -213,6 +213,24 @@ describe('IncidentPage', () => {
     expect(dash.incident).toHaveBeenLastCalledWith(2, expect.any(AbortSignal))
   })
 
+  it('memfilter daftar status biller per kesehatan', async () => {
+    // Arrange
+    renderWithProviders(<IncidentPage />, route)
+    await screen.findByRole('heading', { name: 'Netflix mengalami gangguan koneksi' })
+
+    // Act
+    await userEvent.click(screen.getByRole('radio', { name: 'Waspada (1)' }))
+
+    // Assert
+    expect(screen.getByRole('button', { name: /^PLN/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Netflix/ })).not.toBeInTheDocument()
+    expect(screen.queryByText('2 biller lainnya')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('radio', { name: 'Normal (2)' }))
+    expect(screen.getByRole('button', { name: /^Biller 3/ })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('radio', { name: 'Maintenance (0)' }))
+    expect(screen.getByText('Tidak ada biller Maintenance.')).toBeInTheDocument()
+  })
+
   it('ADMIN_OPS memproses Retry Queue lewat Switch to Retry', async () => {
     // Arrange
     vi.mocked(transactionsApi.processRetryQueue).mockResolvedValue({ processedCount: 12, succeededCount: 10, requeuedCount: 2, failedCount: 0, items: [] })

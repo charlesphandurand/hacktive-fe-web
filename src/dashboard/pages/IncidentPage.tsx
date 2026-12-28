@@ -11,6 +11,7 @@ import { Button } from '../../components/atoms/Button'
 import { Card, CardHeader } from '../../components/molecules/Card'
 import { cn } from '../../components/atoms/cn'
 import { EmptyState, ErrorState, Skeleton } from '../../components/molecules/Feedback'
+import { Segmented } from '../../components/molecules/Form'
 import { can } from '../../lib/constants'
 import { formatTimeWIB } from '../../lib/date'
 import { formatIDR, formatIDRCompact, formatNumber, formatPercent } from '../../lib/money'
@@ -89,18 +90,34 @@ function LatencyCard({ data }: { data: Incident }) {
   )
 }
 
+type HealthFilter = 'ALL' | (typeof ATTENTION)[number] | 'NORMAL'
+const FILTER_LABEL: Record<HealthFilter, string> = { ALL: 'Semua', DEGRADED: 'Degraded', MAINTENANCE: 'Maintenance', WASPADA: 'Waspada', NORMAL: 'Normal' }
+
 function StatusList({ health, selected, onSelect }: { health: BillerHealth[]; selected: number | null; onSelect: (id: number) => void }) {
+  const [filter, setFilter] = useState<HealthFilter>('ALL')
   const attention = health
     .filter((h) => (ATTENTION as readonly string[]).includes(h.health))
     .sort((a, b) => RANK[a.health] - RANK[b.health] || Number(a.isRecovering) - Number(b.isRecovering))
   const normal = health.filter((h) => h.health === 'NORMAL').length
+  const count = (f: HealthFilter) => (f === 'ALL' ? attention.length + normal : health.filter((h) => h.health === f).length)
+  const rows = filter === 'ALL' ? attention : health.filter((h) => h.health === filter)
   return (
     <Card>
       <CardHeader title="Status biller" subtitle="Diperbarui tiap 10 detik" />
-      <ul className="flex flex-col px-3 pb-3">
-        {attention.map((h) => (
+      <div className="px-3 pb-2">
+        <Segmented
+          label="Filter status biller"
+          value={filter}
+          onChange={setFilter}
+          options={(Object.keys(FILTER_LABEL) as HealthFilter[]).map((f) => ({ value: f, label: `${FILTER_LABEL[f]} (${count(f)})` }))}
+        />
+      </div>
+      {/* 5 rows (h-14 = 3.5rem each) + pb-3 visible; the rest scrolls inside the card */}
+      <ul className="flex max-h-[18.25rem] flex-col overflow-y-auto overscroll-contain px-3 pb-3">
+        {rows.length === 0 && filter !== 'ALL' && <li className="px-2 py-6 text-center text-[13px] font-medium text-muted">Tidak ada biller {FILTER_LABEL[filter]}.</li>}
+        {rows.map((h) => (
           <li key={h.billerId}>
-            <button type="button" onClick={() => onSelect(h.billerId)} aria-current={h.billerId === selected} className={cn('flex w-full items-center gap-3 rounded-2xl px-2 py-2.5 text-left hover:bg-canvas', h.billerId === selected && 'bg-canvas')}>
+            <button type="button" onClick={() => onSelect(h.billerId)} aria-current={h.billerId === selected} className={cn('flex w-full items-center gap-3 h-14 shrink-0 rounded-2xl px-2 text-left hover:bg-canvas', h.billerId === selected && 'bg-canvas')}>
               <BillerAvatar category={h.category} size={32} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[13px] font-bold">{h.displayName}</span>
@@ -116,7 +133,7 @@ function StatusList({ health, selected, onSelect }: { health: BillerHealth[]; se
             </button>
           </li>
         ))}
-        <li className="flex items-center gap-3 px-2 py-2.5">
+        {filter === 'ALL' && <li className="flex h-14 shrink-0 items-center gap-3 px-2">
           <span className="flex size-8 items-center justify-center rounded-[10px] bg-success-soft text-success">
             <CheckCircle2 className="size-4" />
           </span>
@@ -125,7 +142,7 @@ function StatusList({ health, selected, onSelect }: { health: BillerHealth[]; se
             <span className="block text-[11px] font-medium text-muted">Semua dalam ambang latensi</span>
           </span>
           <HealthBadge value="NORMAL" />
-        </li>
+        </li>}
       </ul>
     </Card>
   )
